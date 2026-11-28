@@ -20,7 +20,14 @@
 <div class="screen" id="gameScreen"><div class="game-layout"><div class="game-main"><div class="game-header"><h1>♟ Chess</h1><span id="turn">White</span></div><div class="status" id="status">White to move</div><div class="board" id="board"></div><div class="controls"><button class="btn" id="undo">↶ 무르기</button><button class="btn primary" id="restart">⟳ 재시작</button><button class="btn" onclick="exitGame()">나가기</button></div></div><div class="panel"><h2>이동 기록</h2><div class="moves" id="moves"></div><p id="playerInfo" class="small"></p></div></div></div>
 <div class="promotion" id="promotion"><div class="promotion-box"><h2>승격할 기물을 선택하세요</h2><div class="promotion-pieces" id="promotionPieces"></div></div></div>
 <script>
-const firebaseConfig={apiKey:"YOUR_API_KEY",authDomain:"YOUR_PROJECT.firebaseapp.com",databaseURL:"https://YOUR_PROJECT-default-rtdb.firebaseio.com",projectId:"YOUR_PROJECT",storageBucket:"YOUR_PROJECT.appspot.com",messagingSenderId:"YOUR_SENDER_ID",appId:"YOUR_APP_ID"};
+const firebaseConfig = {
+  apiKey: "AIzaSyB3FNkN2tSsypyOsCOQxJDjOC-412O9FXY",
+  authDomain: "chess-game-c1ecf.firebaseapp.com",
+  projectId: "chess-game-c1ecf",
+  storageBucket: "chess-game-c1ecf.firebasestorage.app",
+  messagingSenderId: "245801999526",
+  appId: "1:245801999526:web:479619ef5428685822e867"
+};
 let db,uid,firebaseReady=false;
 try{firebase.initializeApp(firebaseConfig);db=firebase.database();firebase.auth().signInAnonymously().then(x=>{uid=x.user.uid;firebaseReady=true;document.getElementById("connectionText").textContent="온라인 서비스 연결 완료";const code=new URLSearchParams(location.search).get("room");if(code){document.getElementById("roomInput").value=code.toUpperCase();joinRoom();}}).catch(e=>{document.getElementById("connectionText").textContent="Firebase 인증 오류: "+e.message;});}catch(e){document.getElementById("connectionText").textContent="Firebase 설정을 확인하세요.";}
 const game=new Chess(),board=document.getElementById("board"),status=document.getElementById("status"),turn=document.getElementById("turn"),moves=document.getElementById("moves"),promotion=document.getElementById("promotion");
