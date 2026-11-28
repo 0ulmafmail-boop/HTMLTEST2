@@ -1,0 +1,630 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Chess</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#181a20;color:#eee;font-family:Arial,sans-serif;min-height:100vh}
+button,input{font:inherit}
+button{cursor:pointer}
+.screen{min-height:100vh;display:none;align-items:center;justify-content:center;padding:20px}
+.screen.active{display:flex}
+.menu{width:100%;max-width:420px;background:#242730;padding:28px;border-radius:16px;text-align:center}
+.logo{font-size:42px;margin-bottom:8px}
+h1{font-size:30px;margin:8px 0}
+h2{font-size:21px;margin:12px 0}
+p{color:#aaa;line-height:1.5}
+.btn{width:100%;padding:15px;margin-top:10px;border:0;border-radius:9px;background:#353b49;color:white;font-size:16px}
+.btn.primary{background:#769656}
+.btn:hover{filter:brightness(1.13)}
+.btn:disabled{opacity:.4;cursor:default}
+.input{width:100%;padding:15px;border:1px solid #505563;border-radius:9px;background:#181a20;color:white;text-align:center;font-size:19px;margin-top:12px;text-transform:uppercase}
+.small{font-size:13px;color:#999}
+#gameScreen{align-items:flex-start}
+.game-layout{width:100%;max-width:950px;display:grid;grid-template-columns:minmax(0,600px) minmax(200px,1fr);gap:20px;align-items:start}
+.game-main{width:100%}
+.game-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.game-header h1{font-size:24px}
+.status{background:#282d37;padding:13px;border-radius:9px;margin-bottom:12px}
+.board{width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);overflow:hidden;border-radius:5px;box-shadow:0 5px 25px #0006;touch-action:manipulation}
+.square{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:1;border:0;padding:0;font-family:"Segoe UI Symbol","DejaVu Sans",serif;font-size:clamp(25px,8vw,66px);line-height:1}
+.light{background:#eeeed2}
+.dark{background:#769656}
+.square.selected{background:#f6f669!important}
+.square.last{background:#cdd16a}
+.square.target:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#263d2b88}
+.square.capture:after{content:"";position:absolute;width:85%;height:85%;border:5px solid #263d2b88;border-radius:50%}
+.white-piece{color:#fffdf3;text-shadow:1px 2px 2px #222,-1px -1px 1px #222}
+.black-piece{color:#171717;text-shadow:0 1px 1px #fff8}
+.coordinates{position:absolute;font-size:11px;font-family:Arial,sans-serif;font-weight:bold;top:3px;left:4px;pointer-events:none;color:#444}
+.coordinates.file{top:auto;left:auto;bottom:3px;right:4px}
+.panel{background:#242730;border-radius:12px;padding:16px}
+.panel h2{font-size:17px;margin:0 0 13px}
+.moves{height:280px;overflow-y:auto;font-size:14px}
+.move-row{display:grid;grid-template-columns:35px 1fr 1fr;padding:9px;border-bottom:1px solid #ffffff12}
+.move-row:nth-child(odd){background:#ffffff08}
+.controls{display:flex;gap:8px;margin-top:12px}
+.controls .btn{padding:12px 5px;margin:0;font-size:14px}
+.promotion{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:10}
+.promotion.show{display:flex}
+.promotion-box{background:#292d37;padding:22px;border-radius:12px;text-align:center}
+.promotion-pieces{display:flex;gap:8px;margin-top:15px}
+.promotion-pieces button{font-size:40px;width:60px;height:60px;background:#444958;border:0;border-radius:8px;color:white}
+#countdown{font-size:52px;color:#a8d47e;font-weight:bold;margin:15px}
+.room-code{font-size:30px;letter-spacing:5px;color:#a8d47e;margin:15px}
+@media(max-width:650px){
+.screen{padding:12px;align-items:flex-start}
+#menuScreen,#difficultyScreen,#lobbyScreen{align-items:center}
+.game-layout{display:flex;flex-direction:column;gap:13px}
+.game-main{width:100%}
+.game-header h1{font-size:21px}
+.square{font-size:clamp(25px,10vw,53px)}
+.panel{width:100%}
+.moves{height:130px}
+}
+</style>
+</head>
+<body>
+
+<div class="screen active" id="menuScreen">
+<div class="menu">
+<div class="logo">♟</div>
+<h1>CHESS</h1>
+<p>체스 게임에 오신 것을 환영합니다.</p>
+<button class="btn primary" onclick="showScreen('difficultyScreen')">싱글 플레이</button>
+<button class="btn" onclick="showScreen('lobbyScreen')">멀티 플레이</button>
+</div>
+</div>
+
+<div class="screen" id="difficultyScreen">
+<div class="menu">
+<h1>난이도 선택</h1>
+<p>컴퓨터의 플레이 난이도를 선택하세요.</p>
+<button class="btn primary" onclick="startSingle(1)">쉬움</button>
+<button class="btn primary" onclick="startSingle(2)">보통</button>
+<button class="btn primary" onclick="startSingle(3)">어려움</button>
+<button class="btn" onclick="showScreen('menuScreen')">뒤로</button>
+</div>
+</div>
+
+<div class="screen" id="lobbyScreen">
+<div class="menu">
+<h1>멀티 플레이</h1>
+<p>방 코드를 입력하면 기존 방에 입장하거나 새 방을 만들 수 있습니다.</p>
+<input class="input" id="roomInput" maxlength="8" placeholder="방 코드 입력">
+<button class="btn primary" id="joinButton" onclick="joinRoom()">입장 / 방 생성</button>
+<button class="btn" onclick="showScreen('menuScreen')">뒤로</button>
+<p id="lobbyError" class="small"></p>
+</div>
+</div>
+
+<div class="screen" id="waitingScreen">
+<div class="menu">
+<h1>멀티 플레이 대기실</h1>
+<p>방 코드</p>
+<div class="room-code" id="roomCode"></div>
+<button class="btn" onclick="copyRoom()">코드 복사</button>
+<p id="waitingText">상대방을 기다리고 있습니다.</p>
+<div id="countdown"></div>
+<button class="btn" onclick="leaveRoom()">방 나가기</button>
+</div>
+</div>
+
+<div class="screen" id="gameScreen">
+<div class="game-layout">
+<div class="game-main">
+<div class="game-header">
+<h1>♟ Chess</h1>
+<span id="turn">White</span>
+</div>
+<div class="status" id="status">White to move</div>
+<div class="board" id="board"></div>
+<div class="controls">
+<button class="btn" id="undo">↶ 무르기</button>
+<button class="btn primary" id="restart">⟳ 재시작</button>
+<button class="btn" onclick="exitGame()">나가기</button>
+</div>
+</div>
+<div class="panel">
+<h2>이동 기록</h2>
+<div class="moves" id="moves"></div>
+<p id="playerInfo" class="small"></p>
+</div>
+</div>
+</div>
+
+<div class="promotion" id="promotion">
+<div class="promotion-box">
+<h2>승격할 기물을 선택하세요</h2>
+<div class="promotion-pieces" id="promotionPieces"></div>
+</div>
+</div>
+
+<script>
+const firebaseConfig={
+apiKey:"YOUR_API_KEY",
+authDomain:"YOUR_PROJECT.firebaseapp.com",
+databaseURL:"https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+projectId:"YOUR_PROJECT",
+storageBucket:"YOUR_PROJECT.appspot.com",
+messagingSenderId:"YOUR_SENDER_ID",
+appId:"YOUR_APP_ID"
+};
+
+let db=null;
+let auth=null;
+let uid=null;
+let firebaseReady=false;
+
+try{
+firebase.initializeApp(firebaseConfig);
+auth=firebase.auth();
+db=firebase.database();
+auth.signInAnonymously().then(user=>{
+uid=user.user.uid;
+firebaseReady=true;
+}).catch(e=>console.error(e));
+}catch(e){
+console.error(e);
+}
+
+const game=new Chess();
+const board=document.getElementById("board");
+const status=document.getElementById("status");
+const turn=document.getElementById("turn");
+const moves=document.getElementById("moves");
+const promotion=document.getElementById("promotion");
+const symbols={w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"},b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"}};
+
+let selected=null;
+let targets=[];
+let lastMove=null;
+let pending=null;
+let mode="single";
+let difficulty=1;
+let roomId=null;
+let roomRef=null;
+let roomListener=null;
+let roomRole=null;
+let roomData=null;
+let countdownTimer=null;
+let aiThinking=false;
+let syncLock=false;
+
+function showScreen(id){
+document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+document.getElementById(id).classList.add("active");
+}
+
+function resetSelection(){
+selected=null;
+targets=[];
+pending=null;
+promotion.classList.remove("show");
+}
+
+function startSingle(level){
+mode="single";
+difficulty=level;
+game.reset();
+lastMove=null;
+resetSelection();
+aiThinking=false;
+document.getElementById("playerInfo").textContent="싱글 플레이 · "+["","쉬움","보통","어려움"][level];
+showScreen("gameScreen");
+render();
+}
+
+async function joinRoom(){
+if(!firebaseReady){
+document.getElementById("lobbyError").textContent="Firebase 연결 중입니다. 잠시 후 다시 시도하세요.";
+return;
+}
+const code=document.getElementById("roomInput").value.trim().toUpperCase();
+if(!/^[A-Z0-9]{4,8}$/.test(code)){
+document.getElementById("lobbyError").textContent="4~8자리 영문 또는 숫자를 입력하세요.";
+return;
+}
+const button=document.getElementById("joinButton");
+button.disabled=true;
+document.getElementById("lobbyError").textContent="방을 확인하고 있습니다.";
+try{
+const ref=db.ref("chessRooms/"+code);
+const result=await ref.transaction(data=>{
+if(data===null){
+return{
+host:uid,
+guest:null,
+status:"waiting",
+startAt:null,
+pgn:"",
+fen:new Chess().fen(),
+lastMove:null
+};
+}
+if(data.host===uid||data.guest===uid)return data;
+if(data.status==="waiting"&&!data.guest){
+data.guest=uid;
+data.status="countdown";
+data.startAt=Date.now()+5000;
+return data;
+}
+return;
+});
+if(!result.committed){
+throw Error("방이 이미 가득 찼거나 입장할 수 없습니다.");
+}
+const data=result.snapshot.val();
+if(data.host!==uid&&data.guest!==uid)throw Error("방에 입장할 수 없습니다.");
+roomId=code;
+roomRef=ref;
+roomRole=data.host===uid?"host":"guest";
+mode="multi";
+game.reset();
+lastMove=null;
+resetSelection();
+showScreen("waitingScreen");
+document.getElementById("roomCode").textContent=code;
+listenRoom();
+}catch(e){
+document.getElementById("lobbyError").textContent=e.message||"방 입장에 실패했습니다.";
+}
+button.disabled=false;
+}
+
+function listenRoom(){
+if(roomListener)roomRef.off("value",roomListener);
+roomListener=snapshot=>{
+const data=snapshot.val();
+if(!data){
+clearRoom();
+showScreen("menuScreen");
+return;
+}
+roomData=data;
+if(data.status==="waiting"){
+clearInterval(countdownTimer);
+document.getElementById("waitingText").textContent="상대방을 기다리고 있습니다.";
+document.getElementById("countdown").textContent="";
+showScreen("waitingScreen");
+}
+if(data.status==="countdown"){
+showScreen("waitingScreen");
+runCountdown(data.startAt);
+}
+if(data.status==="playing"){
+clearInterval(countdownTimer);
+if(document.getElementById("gameScreen").classList.contains("active")===false){
+game.reset();
+if(data.pgn)game.load_pgn(data.pgn);
+lastMove=data.lastMove||null;
+render();
+showScreen("gameScreen");
+}
+document.getElementById("playerInfo").textContent=roomRole==="host"?"멀티 플레이 · 백(White)":"멀티 플레이 · 흑(Black)";
+if(data.pgn&&game.pgn()!==data.pgn){
+syncLock=true;
+game.reset();
+game.load_pgn(data.pgn);
+lastMove=data.lastMove||null;
+render();
+syncLock=false;
+}
+if(data.status==="playing"&&document.getElementById("gameScreen").classList.contains("active"))render();
+}
+};
+roomRef.on("value",roomListener);
+}
+
+function runCountdown(startAt){
+clearInterval(countdownTimer);
+const update=()=>{
+if(!roomData||roomData.status!=="countdown")return;
+const remain=Math.max(0,Math.ceil((startAt-Date.now())/1000));
+document.getElementById("waitingText").textContent="두 플레이어가 모였습니다!";
+document.getElementById("countdown").textContent=remain>0?remain:"시작!";
+if(remain===0){
+clearInterval(countdownTimer);
+if(roomRole==="host"){
+roomRef.update({status:"playing",startAt:null});
+}
+}
+};
+update();
+countdownTimer=setInterval(update,200);
+}
+
+async function leaveRoom(){
+clearInterval(countdownTimer);
+if(roomRef&&roomRole){
+try{
+if(roomRole==="host"){
+await roomRef.remove();
+}else{
+await roomRef.update({
+guest:null,
+status:"waiting",
+startAt:null,
+pgn:"",
+fen:new Chess().fen(),
+lastMove:null
+});
+}
+}catch(e){console.error(e);}
+}
+clearRoom();
+showScreen("menuScreen");
+}
+
+function clearRoom(){
+clearInterval(countdownTimer);
+if(roomRef&&roomListener)roomRef.off("value",roomListener);
+roomRef=null;
+roomListener=null;
+roomId=null;
+roomRole=null;
+roomData=null;
+game.reset();
+lastMove=null;
+resetSelection();
+}
+
+function copyRoom(){
+if(roomId)navigator.clipboard?.writeText(roomId);
+}
+
+function exitGame(){
+if(mode==="multi"){
+leaveRoom();
+}else{
+showScreen("menuScreen");
+}
+}
+
+function render(){
+board.innerHTML="";
+const position=game.board();
+for(let r=0;r<8;r++){
+for(let c=0;c<8;c++){
+const name="abcdefgh"[c]+(8-r);
+const piece=position[r][c];
+const square=document.createElement("button");
+square.className="square "+((r+c)%2?"dark":"light");
+if(selected===name)square.classList.add("selected");
+if(lastMove&&(lastMove.from===name||lastMove.to===name))square.classList.add("last");
+const target=targets.find(m=>m.to===name);
+if(target)square.classList.add(piece?"capture":"target");
+if(piece){
+const span=document.createElement("span");
+span.textContent=symbols[piece.color][piece.type];
+span.className=piece.color==="w"?"white-piece":"black-piece";
+square.appendChild(span);
+}
+if(c===0){
+const coord=document.createElement("span");
+coord.className="coordinates";
+coord.textContent=8-r;
+square.appendChild(coord);
+}
+if(r===7){
+const coord=document.createElement("span");
+coord.className="coordinates file";
+coord.textContent="abcdefgh"[c];
+square.appendChild(coord);
+}
+square.onclick=()=>clickSquare(name);
+board.appendChild(square);
+}
+}
+updateInfo();
+}
+
+function canMove(){
+if(game.game_over()||aiThinking)return false;
+if(mode==="multi"){
+if(!roomData||roomData.status!=="playing")return false;
+return (roomRole==="host"&&game.turn()==="w")||(roomRole==="guest"&&game.turn()==="b");
+}
+return game.turn()==="w";
+}
+
+function clickSquare(name){
+if(pending||!canMove())return;
+const piece=game.get(name);
+if(selected){
+const move=targets.find(m=>m.to===name);
+if(move){
+if(move.flags.includes("p")){
+pending={from:selected,to:name};
+showPromotion();
+return;
+}
+makeMove({from:selected,to:name});
+return;
+}
+}
+if(piece&&piece.color===game.turn()){
+selected=name;
+targets=game.moves({square:name,verbose:true});
+}else{
+selected=null;
+targets=[];
+}
+render();
+}
+
+function makeMove(move){
+try{
+const result=game.move(move);
+if(!result)return;
+lastMove={from:result.from,to:result.to};
+resetSelection();
+render();
+if(mode==="multi"){
+if(!syncLock&&roomRef){
+roomRef.update({
+pgn:game.pgn(),
+fen:game.fen(),
+lastMove:lastMove
+});
+}
+}else if(!game.game_over()&&game.turn()==="b"){
+aiThinking=true;
+status.textContent="컴퓨터가 생각하고 있습니다...";
+setTimeout(makeAIMove,250);
+}
+}catch(e){console.error(e);}
+}
+
+function showPromotion(){
+const color=game.turn();
+const container=document.getElementById("promotionPieces");
+container.innerHTML="";
+["q","r","b","n"].forEach(type=>{
+const btn=document.createElement("button");
+btn.textContent=symbols[color][type];
+btn.onclick=()=>makeMove({...pending,promotion:type});
+container.appendChild(btn);
+});
+promotion.classList.add("show");
+}
+
+const values={p:100,n:320,b:330,r:500,q:900,k:20000};
+
+function evaluate(){
+if(game.in_checkmate())return game.turn()==="w"?100000:-100000;
+if(game.game_over())return 0;
+let score=0;
+const b=game.board();
+for(let r=0;r<8;r++){
+for(let c=0;c<8;c++){
+const p=b[r][c];
+if(!p)continue;
+const value=values[p.type];
+const center=3.5-(Math.abs(3.5-r)+Math.abs(3.5-c))/2;
+const positional=p.type==="p"?(p.color==="b"?r:7-r)*5:p.type==="n"||p.type==="b"?center*8:0;
+score+=(p.color==="b"?1:-1)*(value+positional);
+}
+}
+return score;
+}
+
+function search(depth,alpha,beta){
+if(depth===0||game.game_over())return evaluate();
+const maximizing=game.turn()==="b";
+let best=maximizing?-Infinity:Infinity;
+const list=game.moves({verbose:true});
+list.sort((a,b)=>(b.captured?values[b.captured]:0)-(a.captured?values[a.captured]:0));
+for(const m of list){
+game.move({from:m.from,to:m.to,promotion:m.promotion});
+const score=search(depth-1,alpha,beta);
+game.undo();
+if(maximizing){
+best=Math.max(best,score);
+alpha=Math.max(alpha,best);
+}else{
+best=Math.min(best,score);
+beta=Math.min(beta,best);
+}
+if(beta<=alpha)break;
+}
+return best;
+}
+
+function makeAIMove(){
+if(game.game_over()||game.turn()!=="b"){
+aiThinking=false;
+render();
+return;
+}
+const depth=difficulty;
+const list=game.moves({verbose:true});
+let best=-Infinity;
+let choices=[];
+for(const m of list){
+game.move({from:m.from,to:m.to,promotion:m.promotion});
+const score=search(depth-1,-Infinity,Infinity);
+game.undo();
+if(score>best){
+best=score;
+choices=[m];
+}else if(score===best){
+choices.push(m);
+}
+}
+const chosen=choices[Math.floor(Math.random()*choices.length)];
+aiThinking=false;
+if(chosen)makeMove({from:chosen.from,to:chosen.to,promotion:chosen.promotion});
+render();
+}
+
+function updateInfo(){
+let message="";
+if(game.in_checkmate()){
+message="체크메이트! "+(game.turn()==="w"?"흑":"백")+" 승리!";
+}else if(game.in_stalemate()){
+message="무승부 · 스테일메이트";
+}else if(game.in_threefold_repetition()){
+message="무승부 · 3회 반복";
+}else if(game.insufficient_material()){
+message="무승부 · 기물 부족";
+}else if(game.in_draw()){
+message="무승부";
+}else{
+message=(game.turn()==="w"?"백":"흑")+" 차례";
+if(game.in_check())message+=" · 체크!";
+if(!canMove()&&!game.game_over())message+=" · "+(mode==="single"?"컴퓨터":"상대방")+" 대기 중";
+}
+status.textContent=message;
+turn.textContent=game.turn()==="w"?"⚪ White":"⚫ Black";
+moves.innerHTML="";
+const list=game.history();
+for(let i=0;i<list.length;i+=2){
+const row=document.createElement("div");
+row.className="move-row";
+const num=document.createElement("span");
+num.className="move-number";
+num.textContent=Math.floor(i/2)+1+".";
+const white=document.createElement("span");
+white.textContent=list[i]||"";
+const black=document.createElement("span");
+black.textContent=list[i+1]||"";
+row.append(num,white,black);
+moves.appendChild(row);
+}
+moves.scrollTop=moves.scrollHeight;
+}
+
+document.getElementById("undo").onclick=()=>{
+if(mode==="multi"||aiThinking)return;
+if(game.history().length===0)return;
+game.undo();
+if(game.turn()==="b"&&game.history().length)game.undo();
+const h=game.history({verbose:true});
+lastMove=h.length?{from:h[h.length-1].from,to:h[h.length-1].to}:null;
+resetSelection();
+render();
+};
+
+document.getElementById("restart").onclick=()=>{
+if(mode==="multi")return;
+game.reset();
+lastMove=null;
+aiThinking=false;
+resetSelection();
+render();
+};
+
+document.getElementById("roomInput").addEventListener("keydown",e=>{
+if(e.key==="Enter")joinRoom();
+});
+</script>
+</body>
+</html>
