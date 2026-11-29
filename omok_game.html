@@ -28,6 +28,7 @@ const firebaseConfig = {
   appId: "1:245801999526:web:479619ef5428685822e867"
 };
 let db=null,playerId="p_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2),firebaseReady=false;
+const GAME_TYPE="omok";
 const BOARD_SIZE=15,POINTS=BOARD_SIZE*BOARD_SIZE,DIRECTIONS=[[1,0],[0,1],[1,1],[1,-1]],LETTERS="ABCDEFGHJKLMNOP";
 const canvas=document.getElementById("board"),ctx=canvas.getContext("2d");
 let screenMode="single",difficulty=1,gameState=null,undoStack=[],aiThinking=false,aiToken=0,roomId=null,roomRef=null,roomListener=null,roomRole=null,roomData=null,countdownTimer=null,leaving=false;
@@ -50,10 +51,77 @@ function updateInfo(){if(!gameState)return;const turnText=gameState.turn===1?"�
 function renderMoves(){const box=document.getElementById("moves");box.innerHTML="";if(!gameState)return;gameState.moves.forEach((m,i)=>{const row=document.createElement("div");row.className="move-row";const left=document.createElement("span"),right=document.createElement("span");left.textContent=(i+1)+". "+(m.color===1?"흑":"백")+" · "+m.label;right.textContent="";row.append(left,right);box.appendChild(row);});box.scrollTop=box.scrollHeight;}
 function render(){renderBoard();updateInfo();renderMoves();}
 function randomCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
-async function createRoom(){if(!firebaseReady||!db){document.getElementById("lobbyError").textContent="온라인 대전을 이용하려면 Firebase 설정과 익명 인증이 필요합니다.";return;}document.getElementById("lobbyError").textContent="방을 만들고 있습니다...";try{let code,ref,result;for(let i=0;i<8;i++){code=randomCode();ref=db.ref("chessRooms/"+code);result=await ref.transaction(x=>x===null?{host:playerId,guest:"",status:"waiting",startAt:0,game:newGame()}:undefined,undefined,false);if(result.committed)break;}if(!result||!result.committed)throw Error("방을 만들지 못했습니다. 다시 시도하세요.");document.getElementById("lobbyError").textContent="";enterRoom(code,ref,"host");}catch(e){console.error(e);document.getElementById("lobbyError").textContent="방 생성 실패: "+(e.code?e.code+" / ":"")+e.message;}}
-async function joinRoom(){if(!firebaseReady||!db||!playerId){document.getElementById("lobbyError").textContent="Firebase 인증이 완료되지 않았습니다.";return;}const code=document.getElementById("roomInput").value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(code)){document.getElementById("lobbyError").textContent="올바른 방 코드가 아닙니다.";return;}const ref=db.ref("chessRooms/"+code);document.getElementById("lobbyError").textContent="방 참가를 확인하고 있습니다...";try{const result=await ref.transaction(data=>{if(!data)return;if(data.host===playerId||data.guest===playerId)return data;if(data.guest!==""&&data.guest!==null&&data.guest!==undefined)return;if(data.status!=="waiting")return;return {...data,guest:playerId,status:"countdown",startAt:Date.now()+5000,game:newGame()};},undefined,false);if(!result.committed){const snap=await ref.once("value"),latest=snap.val();if(!latest)throw Error("해당 방이 없습니다. 방 코드를 확인하세요.");if(latest.host===playerId||latest.guest===playerId){enterRoom(code,ref,latest.host===playerId?"host":"guest");return;}if(latest.guest)throw Error("이미 다른 플레이어가 참가한 방입니다.");throw Error("현재 참가할 수 없는 방 상태입니다: "+latest.status);}const data=result.snapshot.val();const role=data.host===playerId?"host":"guest";if(role==="guest")ref.child("guest").onDisconnect().remove().catch(e=>console.error("자동 퇴장 등록 실패:",e));enterRoom(code,ref,role);}catch(e){console.error(e);document.getElementById("lobbyError").textContent="방 참가 실패: "+(e.code?e.code+" / ":"")+e.message;}}
+async function createRoom(){
+if(!firebaseReady||!db){document.getElementById("lobbyError").textContent="온라인 대전을 이용하려면 Firebase 설정과 익명 인증이 필요합니다.";return;}
+document.getElementById("lobbyError").textContent="방을 만들고 있습니다...";
+try{
+let code,ref,result;
+for(let i=0;i<10;i++){
+code=randomCode();
+ref=db.ref("chessRooms/"+code);
+result=await ref.transaction(data=>data===null?{gameType:GAME_TYPE,host:playerId,guest:"",status:"waiting",startAt:0,game:newGame()}:undefined,undefined,false);
+if(result.committed)break;
+}
+if(!result||!result.committed)throw Error("새 방을 만들지 못했습니다. 다시 시도하세요.");
+document.getElementById("lobbyError").textContent="";
+enterRoom(code,ref,"host");
+}catch(e){
+console.error("방 생성 오류:",e);
+document.getElementById("lobbyError").textContent="방 생성 실패: "+(e.code?e.code+" / ":"")+e.message;
+}
+}
+async function joinRoom(){
+if(!firebaseReady||!db||!playerId){document.getElementById("lobbyError").textContent="Firebase 인증이 완료되지 않았습니다.";return;}
+const code=document.getElementById("roomInput").value.trim().toUpperCase();
+if(!/^[A-Z0-9]{6}$/.test(code)){document.getElementById("lobbyError").textContent="올바른 방 코드가 아닙니다.";return;}
+const ref=db.ref("chessRooms/"+code);
+document.getElementById("lobbyError").textContent="서버에서 방 정보를 확인하고 있습니다...";
+try{
+const initialSnapshot=await ref.once("value");
+const initial=initialSnapshot.val();
+if(!initial)throw Error("해당 방이 존재하지 않습니다. 방 코드를 확인하세요.");
+if(initial.gameType&&initial.gameType!==GAME_TYPE)throw Error("이 방은 다른 게임의 방입니다.");
+if(initial.host===playerId||initial.guest===playerId){enterRoom(code,ref,initial.host===playerId?"host":"guest");return;}
+if(initial.status!=="waiting"){
+const stateText={countdown:"상대방이 이미 참가해 카운트다운 중입니다.",playing:"이미 대국이 시작된 방입니다.",finished:"이미 종료된 방입니다."};
+throw Error(stateText[initial.status]||("참가할 수 없는 방 상태입니다: "+String(initial.status)));
+}
+if(initial.guest!==""&&initial.guest!==null&&initial.guest!==undefined)throw Error("이미 다른 플레이어가 참가한 방입니다.");
+document.getElementById("lobbyError").textContent="방 참가를 등록하고 있습니다...";
+const result=await ref.transaction(data=>{
+if(!data)return;
+if(data.gameType&&data.gameType!==GAME_TYPE)return;
+if(data.host===playerId||data.guest===playerId)return data;
+if(data.status!=="waiting")return;
+if(data.guest!==""&&data.guest!==null&&data.guest!==undefined)return;
+return {...data,gameType:GAME_TYPE,guest:playerId,status:"countdown",startAt:Date.now()+5000,game:newGame()};
+},undefined,false);
+if(!result.committed){
+const latestSnapshot=await ref.once("value");
+const latest=latestSnapshot.val();
+if(!latest)throw Error("방이 삭제되었거나 존재하지 않습니다.");
+if(latest.gameType&&latest.gameType!==GAME_TYPE)throw Error("이 방은 다른 게임의 방입니다.");
+if(latest.host===playerId||latest.guest===playerId){enterRoom(code,ref,latest.host===playerId?"host":"guest");return;}
+if(latest.guest!==""&&latest.guest!==null&&latest.guest!==undefined)throw Error("다른 플레이어가 먼저 참가했습니다.");
+if(latest.status!=="waiting"){
+const stateText={countdown:"다른 플레이어가 먼저 참가해 카운트다운 중입니다.",playing:"대국이 이미 시작되었습니다.",finished:"대국이 이미 종료되었습니다."};
+throw Error(stateText[latest.status]||("참가할 수 없는 방 상태입니다: "+String(latest.status)));
+}
+throw Error("방은 대기 중이지만 참가 등록이 반영되지 않았습니다. Firebase 규칙에서 chessRooms 경로의 읽기와 쓰기를 허용하는지 확인하세요.");
+}
+const data=result.snapshot.val();
+if(!data)throw Error("참가 등록 후 방 정보를 확인하지 못했습니다.");
+const role=data.host===playerId?"host":"guest";
+if(role!=="guest")throw Error("참가자 역할을 확인하지 못했습니다. 새 방 코드로 다시 시도하세요.");
+ref.child("guest").onDisconnect().remove().catch(e=>console.error("자동 퇴장 등록 실패:",e));
+enterRoom(code,ref,role);
+}catch(e){
+console.error("방 참가 오류:",e);
+document.getElementById("lobbyError").textContent="방 참가 실패: "+(e.code?e.code+" / ":"")+e.message;
+}
+}
 function enterRoom(code,ref,role){roomId=code;roomRef=ref;roomRole=role;roomData=null;gameState=newGame();undoStack=[];screenMode="multi";document.getElementById("roomCode").textContent=code;document.getElementById("inviteLink").textContent=location.origin+location.pathname+"?room="+code;document.getElementById("waitingTitle").textContent=role==="host"?"방이 생성되었습니다":"방에 참가했습니다";showScreen("waitingScreen");listenRoom();}
-function listenRoom(){if(roomListener&&roomRef)roomRef.off("value",roomListener);roomListener=snapshot=>{const data=snapshot.val();if(!data){if(!leaving){clearRoomLocal();showScreen("menuScreen");alert("방이 종료되었습니다.");}return;}if(roomRole==="guest"&&data.guest!==playerId){if(!leaving){clearRoomLocal();showScreen("menuScreen");alert("방 연결이 종료되었습니다.");}return;}roomData=data;if(roomRole==="host"&&!data.guest&&data.status!=="waiting"){roomRef.transaction(d=>{if(d&&!d.guest&&d.status!=="waiting"){d.status="waiting";d.startAt=0;d.game=newGame();}return d;},undefined,false);}if(data.status==="waiting"){clearInterval(countdownTimer);document.getElementById("waitingText").textContent="상대방을 기다리고 있습니다. (현재 1/2명)";document.getElementById("countdown").textContent="";showScreen("waitingScreen");}else if(data.status==="countdown"){document.getElementById("waitingText").textContent="두 플레이어가 모였습니다. 곧 시작합니다!";showScreen("waitingScreen");runCountdown(data.startAt);}else if(data.status==="playing"||data.status==="finished"){clearInterval(countdownTimer);screenMode="multi";gameState=data.game||newGame();document.getElementById("playerInfo").textContent=roomRole==="host"?"멀티 플레이 · 흑돌":"멀티 플레이 · 백돌";showScreen("gameScreen");render();}};roomRef.on("value",roomListener,error=>{console.error("방 연결 오류:",error);document.getElementById("waitingText").textContent="방 연결 오류: "+error.message;});}
+function listenRoom(){if(roomListener&&roomRef)roomRef.off("value",roomListener);roomListener=snapshot=>{const data=snapshot.val();if(!data){if(!leaving){clearRoomLocal();showScreen("menuScreen");alert("방이 종료되었습니다.");}return;}if(roomRole==="guest"&&data.guest!==playerId){if(!leaving){clearRoomLocal();showScreen("menuScreen");alert("방 연결이 종료되었습니다.");}return;}if(data.gameType&&data.gameType!==GAME_TYPE){if(!leaving){clearRoomLocal();showScreen("menuScreen");alert("이 방은 다른 게임의 방입니다.");}return;}roomData=data;if(roomRole==="host"&&!data.guest&&data.status!=="waiting"){roomRef.transaction(d=>{if(d&&!d.guest&&d.status!=="waiting"){d.status="waiting";d.startAt=0;d.game=newGame();}return d;},undefined,false);}if(data.status==="waiting"){clearInterval(countdownTimer);document.getElementById("waitingText").textContent="상대방을 기다리고 있습니다. (현재 1/2명)";document.getElementById("countdown").textContent="";showScreen("waitingScreen");}else if(data.status==="countdown"){document.getElementById("waitingText").textContent="두 플레이어가 모였습니다. 곧 시작합니다!";showScreen("waitingScreen");runCountdown(data.startAt);}else if(data.status==="playing"||data.status==="finished"){clearInterval(countdownTimer);screenMode="multi";gameState=data.game||newGame();document.getElementById("playerInfo").textContent=roomRole==="host"?"멀티 플레이 · 흑돌":"멀티 플레이 · 백돌";showScreen("gameScreen");render();}};roomRef.on("value",roomListener,error=>{console.error("방 연결 오류:",error);document.getElementById("waitingText").textContent="방 연결 오류: "+error.message;});}
 function runCountdown(startAt){clearInterval(countdownTimer);const update=()=>{if(!roomData||roomData.status!=="countdown")return;const n=Math.max(0,Math.ceil((startAt-Date.now())/1000));document.getElementById("countdown").textContent=n>0?n:"시작!";if(n===0){clearInterval(countdownTimer);if(roomRole==="host")roomRef.transaction(d=>{if(d&&d.status==="countdown"&&d.guest)d.status="playing";return d;},undefined,false);}};update();countdownTimer=setInterval(update,150);}
 function remoteAction(action,index){if(!roomRef||!roomData||roomData.status!=="playing")return;const color=roomRole==="host"?1:2;roomRef.transaction(data=>{if(!data||data.status!=="playing"||!data.game||data.game.turn!==color)return;let next;if(action==="move"){const result=applyMove(data.game,index,color);if(!result.game)return;next=result.game;}else if(action==="resign"){next=cloneGame(data.game);next.status="finished";next.result=(color===1?"백":"흑")+" 승리 · "+(color===1?"흑":"백")+" 기권";}if(!next)return;data.game=next;if(next.status==="finished")data.status="finished";return data;},(error,committed)=>{if(error)console.error("대국 동기화 오류:",error);if(!error&&!committed)document.getElementById("status").textContent="착수가 반영되지 않았습니다. 차례와 연결 상태를 확인하세요.";},false);}
 async function leaveRoom(){if(!roomRef)return;leaving=true;clearInterval(countdownTimer);const ref=roomRef,role=roomRole;try{if(role==="host")await ref.remove();else{await ref.child("guest").onDisconnect().cancel();await ref.transaction(d=>{if(!d)return d;if(d.guest===playerId){d.guest="";d.status="waiting";d.startAt=0;d.game=newGame();}return d;},undefined,false);}}catch(e){console.error("방 나가기 오류:",e);}clearRoomLocal();leaving=false;showScreen("menuScreen");}
