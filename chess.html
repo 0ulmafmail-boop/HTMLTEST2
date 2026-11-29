@@ -15,8 +15,8 @@
 <body>
 <div class="screen active" id="menuScreen"><div class="menu"><div class="logo">♟</div><h1>CHESS</h1><p>친구와 함께 체스를 즐겨보세요.</p><button type="button" class="btn primary" id="singleMenuButton">싱글 플레이</button><button type="button" class="btn" id="multiMenuButton">멀티 플레이</button><p class="small" id="connectionText">서버 연결 확인 중...</p></div></div>
 <div class="screen" id="difficultyScreen"><div class="menu"><h1>난이도 선택</h1><p>컴퓨터의 난이도를 선택하세요.</p><button type="button" class="btn primary" data-level="1">쉬움</button><button type="button" class="btn primary" data-level="2">보통</button><button type="button" class="btn primary" data-level="3">어려움</button><button type="button" class="btn" id="difficultyBackButton">뒤로</button></div></div>
-<div class="screen" id="lobbyScreen"><div class="menu"><h1>멀티 플레이</h1><p>새로운 방을 만들거나 친구의 방에 참가하세요.</p><button type="button" class="btn primary" id="createRoomButton">새 방 만들기</button><input class="input" id="roomInput" maxlength="8" placeholder="방 코드"><button type="button" class="btn" id="joinRoomButton">방 참가</button><button type="button" class="btn" id="lobbyBackButton">뒤로</button><p class="small" id="lobbyError"></p></div></div>
-<div class="screen" id="waitingScreen"><div class="menu"><h1 id="waitingTitle">대기실</h1><p>친구에게 아래 초대 링크를 보내세요.</p><div class="room-code" id="roomCode"></div><div class="room-link" id="inviteLink"></div><button type="button" class="btn primary" id="copyInviteButton">초대 링크 복사</button><p id="waitingText">상대방을 기다리고 있습니다.</p><div id="countdown"></div><button type="button" class="btn" id="leaveRoomButton">방 나가기</button></div></div>
+<div class="screen" id="lobbyScreen"><div class="menu"><h1>멀티 플레이</h1><p>새로운 방을 만들거나 친구의 방에 참가하세요.</p><button type="button" class="btn primary" id="createRoomButton">새 방 만들기</button><input class="input" id="roomInput" maxlength="8" placeholder="방 코드"><button type="button" class="btn" id="joinRoomButton">방 참가</button><button type="button" class="btn primary" id="randomMatchButton">랜덤 매치</button><button type="button" class="btn" id="lobbyBackButton">뒤로</button><p class="small" id="lobbyError"></p></div></div>
+<div class="screen" id="waitingScreen"><div class="menu"><h1 id="waitingTitle">대기실</h1><p>친구에게 아래 초대 링크를 보내세요.</p><div class="room-code" id="roomCode"></div><div class="room-link" id="inviteLink"></div><button type="button" class="btn primary" id="copyInviteButton">초대 링크 복사</button><p id="waitingText">상대방을 기다리고 있습니다.</p><div id="countdown"></div><button type="button" class="btn" id="cancelRandomMatchButton" style="display:none">매칭 취소</button><button type="button" class="btn" id="leaveRoomButton">방 나가기</button></div></div>
 <div class="screen" id="gameScreen"><div class="game-layout"><div class="game-main"><div class="game-header"><h1>♟ Chess</h1><span id="turn">White</span></div><div class="status" id="status">White to move</div><div class="board" id="board"></div><div class="controls"><button type="button" class="btn" id="undo">↶ 무르기</button><button type="button" class="btn primary" id="restart">⟳ 재시작</button><button type="button" class="btn" id="exitGameButton">나가기</button></div></div><div class="panel"><h2>이동 기록</h2><div class="moves" id="moves"></div><p id="playerInfo" class="small"></p></div></div></div>
 <div class="promotion" id="promotion"><div class="promotion-box"><h2>승격할 기물을 선택하세요</h2><div class="promotion-pieces" id="promotionPieces"></div></div></div>
 <script>
@@ -59,9 +59,221 @@ throw Error("chess.js 라이브러리를 불러오지 못했습니다.");
 const game=new Chess(),board=document.getElementById("board"),status=document.getElementById("status"),turn=document.getElementById("turn"),moves=document.getElementById("moves"),promotion=document.getElementById("promotion");
 const symbols={w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"},b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"}};
 let selected=null,targets=[],lastMove=null,pending=null,mode="single",difficulty=1,roomId=null,roomRef=null,roomListener=null,roomRole=null,roomData=null,countdownTimer=null,aiThinking=false,syncLock=false,leaving=false;
+let matchmakingActive=false,matchmakingGeneration=0,matchmakingTicketRef=null,matchmakingListener=null,matchmakingRoomWatchRef=null,matchmakingRoomWatchListener=null,matchmakingSearchTimer=null,matchmakingClaim=null,matchmakingWatchingCode=null;
 function resetSelection(){selected=null;targets=[];pending=null;promotion.classList.remove("show");}
 function startSingle(level){mode="single";difficulty=level;game.reset();lastMove=null;resetSelection();aiThinking=false;document.getElementById("playerInfo").textContent="싱글 플레이 · "+["","쉬움","보통","어려움"][level];showScreen("gameScreen");render();}
 function randomCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
+function showRandomMatchWaiting(message){
+document.getElementById("waitingTitle").textContent="랜덤 매치";
+document.getElementById("roomCode").textContent="";
+document.getElementById("inviteLink").textContent="";
+document.getElementById("copyInviteButton").style.display="none";
+document.getElementById("leaveRoomButton").style.display="none";
+document.getElementById("cancelRandomMatchButton").style.display="block";
+document.getElementById("waitingText").textContent=message;
+document.getElementById("countdown").textContent="";
+showScreen("waitingScreen");
+}
+function scheduleRandomSearch(generation){
+clearTimeout(matchmakingSearchTimer);
+if(!matchmakingActive||generation!==matchmakingGeneration)return;
+matchmakingSearchTimer=setTimeout(()=>attemptRandomMatch(generation),900+Math.random()*700);
+}
+async function finishMatchmakingLocal(removeTicket=true){
+const ticketRef=matchmakingTicketRef;
+const ticketListener=matchmakingListener;
+const watchRef=matchmakingRoomWatchRef;
+const watchListener=matchmakingRoomWatchListener;
+matchmakingActive=false;
+clearTimeout(matchmakingSearchTimer);
+matchmakingSearchTimer=null;
+if(ticketRef&&ticketListener)ticketRef.off("value",ticketListener);
+if(watchRef&&watchListener)watchRef.off("value",watchListener);
+matchmakingTicketRef=null;
+matchmakingListener=null;
+matchmakingRoomWatchRef=null;
+matchmakingRoomWatchListener=null;
+matchmakingWatchingCode=null;
+try{
+if(ticketRef){
+await ticketRef.onDisconnect().cancel();
+if(removeTicket)await ticketRef.remove();
+}
+}catch(e){console.warn("매칭 대기 항목 정리 실패:",e);}
+}
+function watchForRandomRoom(ticket,generation){
+if(!matchmakingActive||generation!==matchmakingGeneration||!ticket.roomCode||!ticket.guestId)return;
+if(matchmakingWatchingCode===ticket.roomCode)return;
+matchmakingWatchingCode=ticket.roomCode;
+clearTimeout(matchmakingSearchTimer);
+document.getElementById("waitingText").textContent="상대를 찾았습니다. 게임 방에 연결하고 있습니다...";
+const code=ticket.roomCode;
+const ref=db.ref("chessRooms/"+code);
+if(matchmakingRoomWatchRef&&matchmakingRoomWatchListener)matchmakingRoomWatchRef.off("value",matchmakingRoomWatchListener);
+matchmakingRoomWatchRef=ref;
+matchmakingRoomWatchListener=snapshot=>{
+if(!matchmakingActive||generation!==matchmakingGeneration){ref.off("value",matchmakingRoomWatchListener);return;}
+const data=snapshot.val();
+if(!data)return;
+if(data.host!==playerId||data.guest!==ticket.guestId)return;
+const listener=matchmakingRoomWatchListener;
+ref.off("value",listener);
+finishMatchmakingLocal(true).then(()=>enterRoom(code,ref,"host"));
+};
+ref.on("value",matchmakingRoomWatchListener,error=>{
+console.error("랜덤 매치 방 연결 오류:",error);
+document.getElementById("waitingText").textContent="방 연결 오류: "+error.message;
+});
+}
+async function startRandomMatch(){
+if(!firebaseReady||!playerId||!firebase.auth().currentUser){
+document.getElementById("lobbyError").textContent="Firebase 인증이 완료되지 않았습니다.";
+return;
+}
+if(matchmakingActive)return;
+const generation=++matchmakingGeneration;
+matchmakingActive=true;
+matchmakingClaim=null;
+matchmakingWatchingCode=null;
+const queueRef=db.ref("chessRooms/_matchmaking/queue");
+const ticketRef=queueRef.child(playerId);
+matchmakingTicketRef=ticketRef;
+showRandomMatchWaiting("랜덤 상대를 찾고 있습니다...");
+try{
+await ticketRef.onDisconnect().remove();
+matchmakingListener=snapshot=>{
+if(!matchmakingActive||generation!==matchmakingGeneration)return;
+const ticket=snapshot.val();
+if(ticket&&ticket.status==="matched"&&ticket.roomCode&&ticket.guestId)watchForRandomRoom(ticket,generation);
+};
+ticketRef.on("value",matchmakingListener,error=>{
+console.error("랜덤 매치 대기열 오류:",error);
+document.getElementById("waitingText").textContent="대기열 오류: "+error.message;
+});
+await ticketRef.set({playerId,status:"waiting",createdAt:Date.now()});
+await attemptRandomMatch(generation);
+}catch(e){
+console.error("랜덤 매치 시작 오류:",e);
+await cancelRandomMatch(false);
+showScreen("lobbyScreen");
+document.getElementById("lobbyError").textContent="랜덤 매치 실패: "+(e.code?e.code+" / ":"")+e.message;
+}
+}
+async function attemptRandomMatch(generation){
+if(!matchmakingActive||generation!==matchmakingGeneration||!matchmakingTicketRef)return;
+const myTicketRef=matchmakingTicketRef;
+try{
+const lock=await myTicketRef.transaction(ticket=>{
+if(ticket&&ticket.status==="waiting")return {...ticket,status:"searching"};
+return;
+},undefined,false);
+if(!lock.committed){
+const current=(await myTicketRef.once("value")).val();
+if(current&&current.status==="matched")watchForRandomRoom(current,generation);
+else if(current&&current.status==="waiting")scheduleRandomSearch(generation);
+return;
+}
+const queueSnapshot=await db.ref("chessRooms/_matchmaking/queue").once("value");
+const queue=queueSnapshot.val()||{};
+const candidates=Object.entries(queue)
+.filter(([id,ticket])=>id!==playerId&&ticket&&ticket.status==="waiting"&&Date.now()-(ticket.createdAt||0)<120000)
+.sort((a,b)=>(a[1].createdAt||0)-(b[1].createdAt||0));
+for(const [candidateId,candidateTicket] of candidates){
+if(!matchmakingActive||generation!==matchmakingGeneration)return;
+const code=randomCode();
+const candidateRef=db.ref("chessRooms/_matchmaking/queue/"+candidateId);
+const claim=await candidateRef.transaction(ticket=>{
+if(!ticket||ticket.status!=="waiting"||Date.now()-(ticket.createdAt||0)>=120000)return;
+return {...ticket,status:"matched",guestId:playerId,roomCode:code,matchedAt:Date.now()};
+},undefined,false);
+if(!claim.committed)continue;
+matchmakingClaim={ticketRef:candidateRef,roomCode:code,hostId:candidateId,roomRef:null};
+try{
+const verified=(await candidateRef.once("value")).val();
+if(!verified||verified.status!=="matched"||verified.guestId!==playerId||verified.roomCode!==code)throw Error("상대방이 매칭을 취소했습니다.");
+const roomRef=db.ref("chessRooms/"+code);
+const roomResult=await roomRef.transaction(existing=>existing===null?{host:candidateId,guest:playerId,status:"countdown",startAt:Date.now()+5000,pgn:"",lastMove:null,matchType:"random"}:undefined,undefined,false);
+if(!roomResult.committed)throw Error("랜덤 매치 방을 생성하지 못했습니다.");
+matchmakingClaim.roomRef=roomRef;
+const finalTicket=(await candidateRef.once("value")).val();
+if(!finalTicket||finalTicket.status!=="matched"||finalTicket.guestId!==playerId||finalTicket.roomCode!==code){
+await roomRef.remove();
+throw Error("상대방이 매칭을 취소했습니다.");
+}
+matchmakingClaim=null;
+await finishMatchmakingLocal(true);
+enterRoom(code,roomRef,"guest");
+return;
+}catch(e){
+console.warn("상대 연결 재시도:",e);
+try{
+await candidateRef.transaction(ticket=>{
+if(ticket&&ticket.status==="matched"&&ticket.guestId===playerId&&ticket.roomCode===code)return {...ticket,status:"waiting",guestId:null,roomCode:null,matchedAt:null};
+return;
+},undefined,false);
+}catch(rollbackError){console.error("매칭 예약 복구 실패:",rollbackError);}
+if(matchmakingClaim&&matchmakingClaim.roomRef){
+try{await matchmakingClaim.roomRef.transaction(room=>room&&room.host===candidateId&&room.guest===playerId&&room.status==="countdown"?null:undefined,undefined,false);}catch(removeError){console.error("매칭 방 정리 실패:",removeError);}
+}
+matchmakingClaim=null;
+if(!matchmakingActive||generation!==matchmakingGeneration)return;
+}
+}
+if(!matchmakingActive||generation!==matchmakingGeneration)return;
+await myTicketRef.transaction(ticket=>{
+if(ticket&&ticket.status==="searching")return {...ticket,status:"waiting"};
+return;
+},undefined,false);
+if(matchmakingActive&&generation===matchmakingGeneration){
+document.getElementById("waitingText").textContent="랜덤 상대를 찾고 있습니다...";
+scheduleRandomSearch(generation);
+}
+}catch(e){
+console.error("랜덤 매칭 검색 오류:",e);
+if(matchmakingActive&&generation===matchmakingGeneration){
+document.getElementById("waitingText").textContent="매칭 서버 오류: "+e.message;
+scheduleRandomSearch(generation);
+}
+}
+}
+async function cancelRandomMatch(showLobby=true){
+if(!matchmakingActive&&!matchmakingTicketRef)return;
+const ownTicket=matchmakingTicketRef;
+const ownListener=matchmakingListener;
+const watchRef=matchmakingRoomWatchRef;
+const watchListener=matchmakingRoomWatchListener;
+const claim=matchmakingClaim;
+matchmakingActive=false;
+matchmakingGeneration++;
+clearTimeout(matchmakingSearchTimer);
+matchmakingSearchTimer=null;
+if(ownTicket&&ownListener)ownTicket.off("value",ownListener);
+if(watchRef&&watchListener)watchRef.off("value",watchListener);
+try{
+if(ownTicket){await ownTicket.onDisconnect().cancel();await ownTicket.remove();}
+}catch(e){console.error("매칭 대기 취소 오류:",e);}
+if(claim){
+try{
+await claim.ticketRef.transaction(ticket=>{
+if(ticket&&ticket.status==="matched"&&ticket.guestId===playerId&&ticket.roomCode===claim.roomCode)return {...ticket,status:"waiting",guestId:null,roomCode:null,matchedAt:null};
+return;
+},undefined,false);
+}catch(e){console.error("상대 대기열 복구 오류:",e);}
+if(claim.roomRef){
+try{await claim.roomRef.transaction(room=>room&&room.host===claim.hostId&&room.guest===playerId&&room.status==="countdown"?null:undefined,undefined,false);}catch(e){console.error("랜덤 방 취소 오류:",e);}
+}
+}
+matchmakingTicketRef=null;
+matchmakingListener=null;
+matchmakingRoomWatchRef=null;
+matchmakingRoomWatchListener=null;
+matchmakingClaim=null;
+matchmakingWatchingCode=null;
+document.getElementById("cancelRandomMatchButton").style.display="none";
+document.getElementById("copyInviteButton").style.display="block";
+document.getElementById("leaveRoomButton").style.display="block";
+if(showLobby)showScreen("lobbyScreen");
+}
 async function createRoom(){
 if(!firebaseReady||!playerId){document.getElementById("lobbyError").textContent="Firebase 연결이 완료되지 않았습니다. 설정과 인증 상태를 확인하세요.";return;}
 document.getElementById("lobbyError").textContent="방을 만들고 있습니다...";
@@ -143,6 +355,9 @@ roomId=code;roomRef=ref;roomRole=role;mode="multi";roomData=null;game.reset();la
 document.getElementById("roomCode").textContent=code;
 document.getElementById("inviteLink").textContent=location.origin+location.pathname+"?room="+code;
 document.getElementById("waitingTitle").textContent=role==="host"?"방이 생성되었습니다":"방에 참가했습니다";
+document.getElementById("copyInviteButton").style.display="block";
+document.getElementById("leaveRoomButton").style.display="block";
+document.getElementById("cancelRandomMatchButton").style.display="none";
 showScreen("waitingScreen");listenRoom();
 }
 function listenRoom(){
@@ -282,6 +497,8 @@ document.getElementById("difficultyBackButton").addEventListener("click",()=>sho
 document.getElementById("lobbyBackButton").addEventListener("click",()=>showScreen("menuScreen"));
 document.getElementById("createRoomButton").addEventListener("click",createRoom);
 document.getElementById("joinRoomButton").addEventListener("click",joinRoom);
+document.getElementById("randomMatchButton").addEventListener("click",startRandomMatch);
+document.getElementById("cancelRandomMatchButton").addEventListener("click",()=>cancelRandomMatch(true));
 document.getElementById("copyInviteButton").addEventListener("click",copyInvite);
 document.getElementById("leaveRoomButton").addEventListener("click",leaveRoom);
 document.getElementById("exitGameButton").addEventListener("click",exitGame);
