@@ -75,46 +75,51 @@ if(!firebaseReady||!db||!playerId){document.getElementById("lobbyError").textCon
 const code=document.getElementById("roomInput").value.trim().toUpperCase();
 if(!/^[A-Z0-9]{6}$/.test(code)){document.getElementById("lobbyError").textContent="올바른 방 코드가 아닙니다.";return;}
 const ref=db.ref("chessRooms/"+code);
+const guestRef=ref.child("guest");
 document.getElementById("lobbyError").textContent="서버에서 방 정보를 확인하고 있습니다...";
+const guestIsEmpty=value=>value===null||value===undefined||value==="";
+const stateMessage=status=>({countdown:"상대방이 이미 참가해 카운트다운 중입니다.",playing:"이미 대국이 시작된 방입니다.",finished:"이미 종료된 방입니다."}[status]||("참가할 수 없는 방 상태입니다: "+String(status)));
 try{
-const initialSnapshot=await ref.once("value");
-const initial=initialSnapshot.val();
-if(!initial)throw Error("해당 방이 존재하지 않습니다. 방 코드를 확인하세요.");
-if(initial.gameType&&initial.gameType!==GAME_TYPE)throw Error("이 방은 다른 게임의 방입니다.");
-if(initial.host===playerId||initial.guest===playerId){enterRoom(code,ref,initial.host===playerId?"host":"guest");return;}
-if(initial.status!=="waiting"){
-const stateText={countdown:"상대방이 이미 참가해 카운트다운 중입니다.",playing:"이미 대국이 시작된 방입니다.",finished:"이미 종료된 방입니다."};
-throw Error(stateText[initial.status]||("참가할 수 없는 방 상태입니다: "+String(initial.status)));
-}
-if(initial.guest!==""&&initial.guest!==null&&initial.guest!==undefined)throw Error("이미 다른 플레이어가 참가한 방입니다.");
-document.getElementById("lobbyError").textContent="방 참가를 등록하고 있습니다...";
-const result=await ref.transaction(data=>{
-if(!data)return;
-if(data.gameType&&data.gameType!==GAME_TYPE)return;
-if(data.host===playerId||data.guest===playerId)return data;
-if(data.status!=="waiting")return;
-if(data.guest!==""&&data.guest!==null&&data.guest!==undefined)return;
-return {...data,gameType:GAME_TYPE,guest:playerId,status:"countdown",startAt:Date.now()+5000,game:newGame()};
+let snapshot=await ref.once("value");
+let room=snapshot.val();
+if(!room)throw Error("해당 방이 존재하지 않습니다. 방 코드를 확인하세요.");
+if(room.gameType&&room.gameType!==GAME_TYPE)throw Error("이 방은 다른 게임의 방입니다.");
+if(room.host===playerId){enterRoom(code,ref,"host");return;}
+if(room.guest===playerId){enterRoom(code,ref,"guest");return;}
+if(room.status!=="waiting")throw Error(stateMessage(room.status));
+if(!guestIsEmpty(room.guest))throw Error("이미 다른 플레이어가 참가한 방입니다.");
+document.getElementById("lobbyError").textContent="참가 자리를 예약하고 있습니다...";
+const reservation=await guestRef.transaction(current=>{
+if(guestIsEmpty(current))return playerId;
+if(current===playerId)return current;
+return;
 },undefined,false);
-if(!result.committed){
-const latestSnapshot=await ref.once("value");
-const latest=latestSnapshot.val();
-if(!latest)throw Error("방이 삭제되었거나 존재하지 않습니다.");
-if(latest.gameType&&latest.gameType!==GAME_TYPE)throw Error("이 방은 다른 게임의 방입니다.");
-if(latest.host===playerId||latest.guest===playerId){enterRoom(code,ref,latest.host===playerId?"host":"guest");return;}
-if(latest.guest!==""&&latest.guest!==null&&latest.guest!==undefined)throw Error("다른 플레이어가 먼저 참가했습니다.");
-if(latest.status!=="waiting"){
-const stateText={countdown:"다른 플레이어가 먼저 참가해 카운트다운 중입니다.",playing:"대국이 이미 시작되었습니다.",finished:"대국이 이미 종료되었습니다."};
-throw Error(stateText[latest.status]||("참가할 수 없는 방 상태입니다: "+String(latest.status)));
+if(!reservation.committed){
+snapshot=await ref.once("value");
+room=snapshot.val();
+if(!room)throw Error("방이 삭제되었거나 존재하지 않습니다.");
+if(room.gameType&&room.gameType!==GAME_TYPE)throw Error("이 방은 다른 게임의 방입니다.");
+if(room.host===playerId||room.guest===playerId){enterRoom(code,ref,room.host===playerId?"host":"guest");return;}
+if(!guestIsEmpty(room.guest))throw Error("다른 플레이어가 먼저 참가했습니다.");
+if(room.status!=="waiting")throw Error(stateMessage(room.status));
+throw Error("참가 자리 예약이 Firebase에서 반영되지 않았습니다. Firebase 응답을 Console에서 확인하세요.");
 }
-throw Error("방은 대기 중이지만 참가 등록이 반영되지 않았습니다. Firebase 규칙에서 chessRooms 경로의 읽기와 쓰기를 허용하는지 확인하세요.");
+if(reservation.snapshot.val()!==playerId)throw Error("예약 결과의 플레이어 ID가 일치하지 않습니다.");
+try{await guestRef.onDisconnect().remove();}catch(disconnectError){console.warn("자동 퇴장 등록 실패:",disconnectError);}
+snapshot=await ref.once("value");
+room=snapshot.val();
+if(!room||room.guest!==playerId)throw Error("참가 자리를 예약했지만 방 정보가 변경되었습니다. 새 방에서 다시 시도하세요.");
+if(room.status==="waiting"){
+try{
+await ref.update({gameType:GAME_TYPE,status:"countdown",startAt:Date.now()+5000});
+}catch(updateError){
+try{await guestRef.transaction(current=>current===playerId?"":current,undefined,false);}catch(rollbackError){console.error("예약 복구 실패:",rollbackError);}
+throw Error("참가 자리는 예약했지만 카운트다운 상태로 변경하지 못했습니다: "+(updateError.code?updateError.code+" / ":"")+updateError.message);
 }
-const data=result.snapshot.val();
-if(!data)throw Error("참가 등록 후 방 정보를 확인하지 못했습니다.");
-const role=data.host===playerId?"host":"guest";
-if(role!=="guest")throw Error("참가자 역할을 확인하지 못했습니다. 새 방 코드로 다시 시도하세요.");
-ref.child("guest").onDisconnect().remove().catch(e=>console.error("자동 퇴장 등록 실패:",e));
-enterRoom(code,ref,role);
+}else if(room.status!=="countdown"&&room.status!=="playing"){
+throw Error(stateMessage(room.status));
+}
+enterRoom(code,ref,"guest");
 }catch(e){
 console.error("방 참가 오류:",e);
 document.getElementById("lobbyError").textContent="방 참가 실패: "+(e.code?e.code+" / ":"")+e.message;
