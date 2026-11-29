@@ -31,9 +31,10 @@ let db=null,playerId="p_"+Date.now().toString(36)+"_"+Math.random().toString(36)
 const GAME_TYPE="go";
 const BOARD_SIZE=19,POINTS=BOARD_SIZE*BOARD_SIZE,KOMI=6.5;
 const canvas=document.getElementById("board"),ctx=canvas.getContext("2d");
-let screenMode="single",difficulty=1,gameState=null,undoStack=[],aiThinking=false,aiToken=0,roomId=null,roomRef=null,roomListener=null,roomRole=null,roomData=null,countdownTimer=null,leaving=false;
+let screenMode="single",difficulty=1,gameState=null,undoStack=[],aiThinking=false,aiToken=0,roomId=null,roomRef=null,roomListener=null,roomRole=null,roomData=null,countdownTimer=null,leaving=false,movePending=false;
 function showScreen(id){document.querySelectorAll(".screen").forEach(x=>x.classList.remove("active"));const el=document.getElementById(id);if(el)el.classList.add("active");}
 function newGame(){const board=Array(POINTS).fill(0);return {board,turn:1,captures:{black:0,white:0},passCount:0,moves:[],seen:[board.join("")],lastMove:-1,status:"playing",result:"",score:null};}
+function decodeGame(data){if(!data)return newGame();const array=value=>Array.isArray(value)?value:Object.keys(value||{}).sort((a,b)=>Number(a)-Number(b)).map(k=>value[k]);const base=newGame();return {...base,...data,board:array(data.board).slice(0,POINTS),captures:{...base.captures,...(data.captures||{})},moves:array(data.moves),seen:array(data.seen)};}
 function cloneGame(g){return {board:g.board.slice(),turn:g.turn,captures:{...g.captures},passCount:g.passCount,moves:g.moves.slice(),seen:g.seen.slice(),lastMove:g.lastMove,status:g.status,result:g.result,score:g.score?{...g.score}:null};}
 function neighbors(i){const r=Math.floor(i/BOARD_SIZE),c=i%BOARD_SIZE,out=[];if(r>0)out.push(i-BOARD_SIZE);if(r<BOARD_SIZE-1)out.push(i+BOARD_SIZE);if(c>0)out.push(i-1);if(c<BOARD_SIZE-1)out.push(i+1);return out;}
 function getGroup(board,start){const color=board[start];if(!color)return {stones:[],liberties:new Set()};const stack=[start],visited=new Set([start]),stones=[],liberties=new Set();while(stack.length){const p=stack.pop();stones.push(p);for(const n of neighbors(p)){if(board[n]===0)liberties.add(n);else if(board[n]===color&&!visited.has(n)){visited.add(n);stack.push(n);}}}return {stones,liberties};}
@@ -131,13 +132,59 @@ document.getElementById("lobbyError").textContent="방 참가 실패: "+(e.code?
 }
 }
 function enterRoom(code,ref,role){roomId=code;roomRef=ref;roomRole=role;roomData=null;gameState=newGame();undoStack=[];screenMode="multi";document.getElementById("roomCode").textContent=code;document.getElementById("inviteLink").textContent=location.origin+location.pathname+"?room="+code;document.getElementById("waitingTitle").textContent=role==="host"?"방이 생성되었습니다":"방에 참가했습니다";showScreen("waitingScreen");listenRoom();}
-function listenRoom(){if(roomListener&&roomRef)roomRef.off("value",roomListener);roomListener=snapshot=>{const data=snapshot.val();if(!data){if(!leaving){clearRoomLocal();showScreen("menuScreen");alert("방이 종료되었습니다.");}return;}if(roomRole==="guest"&&data.guest!==playerId){if(!leaving){clearRoomLocal();showScreen("menuScreen");alert("방 연결이 종료되었습니다.");}return;}if(data.gameType&&data.gameType!==GAME_TYPE){if(!leaving){clearRoomLocal();showScreen("menuScreen");alert("이 방은 다른 게임의 방입니다.");}return;}roomData=data;if(roomRole==="host"&&!data.guest&&data.status!=="waiting"){roomRef.transaction(d=>{if(d&&!d.guest&&d.status!=="waiting"){d.status="waiting";d.startAt=0;d.game=newGame();}return d;},undefined,false);}if(data.status==="waiting"){clearInterval(countdownTimer);document.getElementById("waitingText").textContent="상대방을 기다리고 있습니다. (현재 1/2명)";document.getElementById("countdown").textContent="";showScreen("waitingScreen");}else if(data.status==="countdown"){document.getElementById("waitingText").textContent="두 플레이어가 모였습니다. 곧 시작합니다!";showScreen("waitingScreen");runCountdown(data.startAt);}else if(data.status==="playing"||data.status==="finished"){clearInterval(countdownTimer);screenMode="multi";gameState=data.game||newGame();document.getElementById("playerInfo").textContent=roomRole==="host"?"멀티 플레이 · 흑돌":"멀티 플레이 · 백돌";showScreen("gameScreen");render();}};roomRef.on("value",roomListener,error=>{console.error("방 연결 오류:",error);document.getElementById("waitingText").textContent="방 연결 오류: "+error.message;});}
+function listenRoom(){if(roomListener&&roomRef)roomRef.off("value",roomListener);roomListener=snapshot=>{const data=snapshot.val();if(!data){if(!leaving){clearRoomLocal();showScreen("menuScreen");alert("방이 종료되었습니다.");}return;}if(roomRole==="guest"&&data.guest!==playerId){if(!leaving){clearRoomLocal();showScreen("menuScreen");alert("방 연결이 종료되었습니다.");}return;}if(data.gameType&&data.gameType!==GAME_TYPE){if(!leaving){clearRoomLocal();showScreen("menuScreen");alert("이 방은 다른 게임의 방입니다.");}return;}roomData=data;if(roomRole==="host"&&!data.guest&&data.status!=="waiting"){roomRef.transaction(d=>{if(d&&!d.guest&&d.status!=="waiting"){d.status="waiting";d.startAt=0;d.game=newGame();}return d;},undefined,false);}if(data.status==="waiting"){clearInterval(countdownTimer);document.getElementById("waitingText").textContent="상대방을 기다리고 있습니다. (현재 1/2명)";document.getElementById("countdown").textContent="";showScreen("waitingScreen");}else if(data.status==="countdown"){document.getElementById("waitingText").textContent="두 플레이어가 모였습니다. 곧 시작합니다!";showScreen("waitingScreen");runCountdown(data.startAt);}else if(data.status==="playing"||data.status==="finished"){clearInterval(countdownTimer);screenMode="multi";gameState=decodeGame(data.game);document.getElementById("playerInfo").textContent=roomRole==="host"?"멀티 플레이 · 흑돌":"멀티 플레이 · 백돌";showScreen("gameScreen");render();}};roomRef.on("value",roomListener,error=>{console.error("방 연결 오류:",error);document.getElementById("waitingText").textContent="방 연결 오류: "+error.message;});}
 function runCountdown(startAt){clearInterval(countdownTimer);const update=()=>{if(!roomData||roomData.status!=="countdown")return;const n=Math.max(0,Math.ceil((startAt-Date.now())/1000));document.getElementById("countdown").textContent=n>0?n:"시작!";if(n===0){clearInterval(countdownTimer);if(roomRole==="host")roomRef.transaction(d=>{if(d&&d.status==="countdown"&&d.guest)d.status="playing";return d;},undefined,false);}};update();countdownTimer=setInterval(update,150);}
-function remoteAction(action,index){if(!roomRef||!roomData||roomData.status!=="playing")return;const color=roomRole==="host"?1:2;roomRef.transaction(data=>{if(!data||data.status!=="playing"||!data.game||data.game.turn!==color)return;let next;if(action==="move"){const result=applyStone(data.game,index,color);if(!result.game)return;next=result.game;}else if(action==="pass")next=applyPass(data.game,color);else if(action==="resign")next=applyResign(data.game,color);if(!next)return;data.game=next;if(next.status==="finished")data.status="finished";return data;},(error,committed)=>{if(error)console.error("대국 동기화 오류:",error);if(!error&&!committed)document.getElementById("status").textContent="착수가 반영되지 않았습니다. 차례와 연결 상태를 확인하세요.";},false);}
+async function remoteAction(action,index){
+if(movePending)return;
+if(!roomRef||!roomRole){document.getElementById("status").textContent="멀티플레이 방 연결이 끊어졌습니다.";return;}
+movePending=true;
+const ref=roomRef,color=roomRole==="host"?1:2;
+let rejected="";
+try{
+const gameRef=ref.child("game");
+const result=await gameRef.transaction(current=>{
+rejected="";
+if(!current){rejected="서버에 대국 데이터가 없습니다.";return;}
+const currentGame=decodeGame(current);
+if(currentGame.status!=="playing"){rejected="대국이 이미 종료되었습니다.";return;}
+if(currentGame.turn!==color){rejected="상대방 차례입니다. 현재 차례: "+(currentGame.turn===1?"흑":"백");return;}
+let next;
+if(action==="move"){
+const move=applyStone(currentGame,index,color);
+if(!move.game){rejected=move.error||"착수할 수 없는 위치입니다.";return;}
+next=move.game;
+}else if(action==="pass")next=applyPass(currentGame,color);
+else if(action==="resign")next=applyResign(currentGame,color);
+if(!next){rejected="요청한 동작을 처리하지 못했습니다.";return;}
+return next;
+},undefined,false);
+if(!result.committed){
+const latest=result.snapshot.val();
+if(latest){gameState=decodeGame(latest);render();}
+document.getElementById("status").textContent=rejected||"Firebase가 착수를 반영하지 않았습니다. Realtime Database 권한과 연결 상태를 확인하세요.";
+return;
+}
+gameState=decodeGame(result.snapshot.val());
+if(gameState.status==="finished")await ref.child("status").set("finished");
+render();
+}catch(e){
+console.error("대국 동기화 오류:",e);
+document.getElementById("status").textContent="착수 동기화 오류: "+(e.code?e.code+" / ":"")+e.message;
+}finally{movePending=false;}
+}
 async function leaveRoom(){if(!roomRef)return;leaving=true;clearInterval(countdownTimer);const ref=roomRef,role=roomRole;try{if(role==="host")await ref.remove();else{await ref.child("guest").onDisconnect().cancel();await ref.transaction(d=>{if(!d)return d;if(d.guest===playerId){d.guest="";d.status="waiting";d.startAt=0;d.game=newGame();}return d;},undefined,false);}}catch(e){console.error("방 나가기 오류:",e);}clearRoomLocal();leaving=false;showScreen("menuScreen");}
-function clearRoomLocal(){clearInterval(countdownTimer);if(roomRef&&roomListener)roomRef.off("value",roomListener);roomRef=null;roomListener=null;roomId=null;roomRole=null;roomData=null;gameState=null;undoStack=[];}
+function clearRoomLocal(){clearInterval(countdownTimer);if(roomRef&&roomListener)roomRef.off("value",roomListener);roomRef=null;roomListener=null;roomId=null;roomRole=null;roomData=null;gameState=null;undoStack=[];movePending=false;}
 function copyInvite(){const link=location.origin+location.pathname+"?room="+roomId;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(link).then(()=>alert("초대 링크를 복사했습니다.")).catch(()=>prompt("초대 링크를 복사하세요.",link));else prompt("초대 링크를 복사하세요.",link);}
-function handleBoardClick(event){if(!gameState||gameState.status!=="playing"||aiThinking)return;const rect=canvas.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width*canvas.width,y=(event.clientY-rect.top)/rect.height*canvas.height,margin=48,step=(canvas.width-margin*2)/18,c=Math.round((x-margin)/step),r=Math.round((y-margin)/step);if(c<0||c>18||r<0||r>18)return;const px=margin+c*step,py=margin+r*step;if(Math.hypot(x-px,y-py)>step*.48)return;const index=r*19+c;if(screenMode==="single")singleMove(index);else remoteAction("move",index);}
+function handleBoardClick(event){
+if(!gameState||gameState.status!=="playing"||aiThinking||movePending)return;
+const rect=canvas.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width*canvas.width,y=(event.clientY-rect.top)/rect.height*canvas.height,margin=48,step=(canvas.width-margin*2)/18,c=Math.round((x-margin)/step),r=Math.round((y-margin)/step);
+if(c<0||c>18||r<0||r>18)return;
+const px=margin+c*step,py=margin+r*step;
+if(Math.hypot(x-px,y-py)>step*.48)return;
+const index=r*19+c;
+if(screenMode==="single")singleMove(index);
+else remoteAction("move",index);
+}
 
 document.getElementById("singleMenuButton").addEventListener("click",()=>showScreen("difficultyScreen"));
 document.getElementById("multiMenuButton").addEventListener("click",()=>showScreen("lobbyScreen"));
