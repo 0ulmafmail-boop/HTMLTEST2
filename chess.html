@@ -69,7 +69,7 @@ try{
 let code,ref,result;
 for(let i=0;i<8;i++){
 code=randomCode();ref=db.ref("chessRooms/"+code);
-result=await ref.transaction(x=>x===null?{host:playerId,guest:null,status:"waiting",startAt:null,pgn:"",lastMove:null}:undefined,undefined,false);
+result=await ref.transaction(x=>x===null?{host:playerId,guest:"",status:"waiting",startAt:null,pgn:"",lastMove:null}:undefined,undefined,false);
 if(result.committed)break;
 }
 if(!result||!result.committed)throw Error("방을 만들지 못했습니다. 다시 시도하세요.");
@@ -78,7 +78,7 @@ enterRoom(code,ref,"host");
 }catch(e){console.error("방 생성 오류:",e);document.getElementById("lobbyError").textContent="방 생성 실패: "+(e.code?e.code+" / ":"")+e.message;}
 }
 async function joinRoom(){
-if(!firebaseReady||!playerId){
+if(!firebaseReady||!playerId||!firebase.auth().currentUser){
 document.getElementById("lobbyError").textContent="Firebase 인증이 완료되지 않았습니다.";
 return;
 }
@@ -88,44 +88,51 @@ document.getElementById("lobbyError").textContent="올바른 초대 코드가 �
 return;
 }
 const ref=db.ref("chessRooms/"+code);
+const guestRef=ref.child("guest");
 document.getElementById("lobbyError").textContent="방 정보를 확인하고 있습니다...";
 try{
-let initial=(await ref.once("value")).val();
-if(!initial)throw Error("서버에서 해당 방을 찾지 못했습니다. 방 코드가 맞는지, 호스트가 방을 유지 중인지 확인하세요.");
+const initialSnapshot=await ref.once("value");
+const initial=initialSnapshot.val();
+if(!initial)throw Error("해당 방을 서버에서 찾지 못했습니다. 방 코드와 호스트 연결을 확인하세요.");
 if(initial.host===playerId){enterRoom(code,ref,"host");return;}
 if(initial.guest===playerId){enterRoom(code,ref,"guest");return;}
-if(initial.guest!==null&&initial.guest!==undefined)throw Error("이미 다른 플레이어가 참가한 방입니다.");
+if(initial.guest!==null&&initial.guest!==undefined&&initial.guest!=="")throw Error("이미 다른 플레이어가 참가한 방입니다.");
 if(initial.status!=="waiting")throw Error("현재 참가할 수 없는 방 상태입니다: "+initial.status);
-let result=null;
-for(let attempt=0;attempt<2;attempt++){
-document.getElementById("lobbyError").textContent="방 참가를 처리하고 있습니다...";
-result=await ref.transaction(data=>{
-if(!data)return;
-if(data.host===playerId||data.guest===playerId)return data;
-if(data.guest!==null&&data.guest!==undefined)return;
-if(data.status!=="waiting")return;
-return {...data,guest:playerId,status:"countdown",startAt:Date.now()+5000,pgn:"",lastMove:null};
+document.getElementById("lobbyError").textContent="빈자리를 예약하고 있습니다...";
+let claim;
+try{
+claim=await guestRef.transaction(current=>{
+if(current===null||current===undefined||current==="")return playerId;
+return;
 },undefined,false);
-if(result.committed)break;
+}catch(transactionError){
+console.error("참가 예약 트랜잭션 오류:",transactionError);
+throw Error("참가 자리 쓰기가 거부되었습니다: "+(transactionError.code?transactionError.code+" / ":"")+transactionError.message);
+}
+if(!claim.committed){
 const latestSnapshot=await ref.once("value");
 const latest=latestSnapshot.val();
-if(!latest)throw Error("방의 데이터가 서버에서 사라졌습니다. 호스트에게 새 방을 만들어 달라고 해 주세요.");
+if(!latest)throw Error("방이 참가 처리 중 사라졌습니다. 호스트에게 새 방을 만들어 달라고 해 주세요.");
 if(latest.host===playerId){enterRoom(code,ref,"host");return;}
 if(latest.guest===playerId){enterRoom(code,ref,"guest");return;}
-if(latest.guest!==null&&latest.guest!==undefined)throw Error("이미 다른 플레이어가 참가한 방입니다.");
-if(latest.status!=="waiting")throw Error("방은 존재하지만 현재 참가할 수 없는 상태입니다: "+latest.status);
+if(latest.guest!==null&&latest.guest!==undefined&&latest.guest!=="")throw Error("이미 다른 플레이어가 참가한 방입니다.");
+if(latest.status!=="waiting")throw Error("방은 존재하지만 참가할 수 없는 상태입니다: "+latest.status);
+throw Error("빈자리 예약이 커밋되지 않았습니다. 참가 예약 트랜잭션이 서버에서 중단되었습니다. 브라우저 콘솔의 Firebase 오류를 확인하세요.");
 }
-if(!result||!result.committed){
-const latest=(await ref.once("value")).val();
-if(!latest)throw Error("방의 데이터가 서버에서 사라졌습니다. 호스트에게 새 방을 만들어 달라고 해 주세요.");
-if(latest.guest!==null&&latest.guest!==undefined)throw Error("이미 다른 플레이어가 참가한 방입니다.");
-throw Error("방은 존재하지만 참가 등록이 완료되지 않았습니다. Firebase Realtime Database의 읽기·쓰기 규칙과 연결 상태를 확인하세요.");
+try{
+await ref.update({status:"countdown",startAt:Date.now()+5000,pgn:"",lastMove:null});
+}catch(updateError){
+try{
+await guestRef.transaction(current=>current===playerId?null:undefined,undefined,false);
+}catch(rollbackError){console.error("참가 예약 취소 실패:",rollbackError);}
+throw Error("참가자는 등록됐지만 방 시작 상태를 저장하지 못했습니다: "+(updateError.code?updateError.code+" / ":"")+updateError.message);
 }
-const data=result.snapshot.val();
-if(!data)throw Error("참가 등록 결과를 서버에서 확인하지 못했습니다.");
-const role=data.host===playerId?"host":"guest";
-if(role==="guest")ref.child("guest").onDisconnect().remove().catch(e=>console.error("자동 퇴장 등록 실패:",e));
-enterRoom(code,ref,role);
+try{
+await guestRef.onDisconnect().remove();
+}catch(disconnectError){
+console.error("자동 퇴장 등록 실패:",disconnectError);
+}
+enterRoom(code,ref,"guest");
 }catch(e){
 console.error("방 참가 오류:",e);
 document.getElementById("lobbyError").textContent="방 참가 실패: "+(e.code?e.code+" / ":"")+e.message;
@@ -183,7 +190,7 @@ leaving=true;clearInterval(countdownTimer);
 const ref=roomRef,role=roomRole;
 try{
 if(role==="host"){await ref.onDisconnect().cancel();await ref.remove();}
-else{await ref.child("guest").onDisconnect().cancel();await ref.transaction(d=>{if(!d)return d;if(d.guest===playerId)return {...d,guest:null,status:"waiting",startAt:null,pgn:"",lastMove:null};return d;},undefined,false);}
+else{await ref.child("guest").onDisconnect().cancel();await ref.transaction(d=>{if(!d)return d;if(d.guest===playerId)return {...d,guest:"",status:"waiting",startAt:null,pgn:"",lastMove:null};return d;},undefined,false);}
 }catch(e){console.error("방 나가기 오류:",e);}
 clearRoomLocal();leaving=false;showScreen("menuScreen");
 }
