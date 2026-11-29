@@ -74,47 +74,62 @@ if(result.committed)break;
 }
 if(!result||!result.committed)throw Error("방을 만들지 못했습니다. 다시 시도하세요.");
 document.getElementById("lobbyError").textContent="";
-ref.onDisconnect().remove().catch(e=>console.error("호스트 자동 퇴장 등록 실패:",e));
 enterRoom(code,ref,"host");
 }catch(e){console.error("방 생성 오류:",e);document.getElementById("lobbyError").textContent="방 생성 실패: "+(e.code?e.code+" / ":"")+e.message;}
 }
 async function joinRoom(){
-if(!firebaseReady||!playerId){document.getElementById("lobbyError").textContent="Firebase 인증이 완료되지 않았습니다.";return;}
+if(!firebaseReady||!playerId){
+document.getElementById("lobbyError").textContent="Firebase 인증이 완료되지 않았습니다.";
+return;
+}
 const code=document.getElementById("roomInput").value.trim().toUpperCase();
-if(!/^[A-Z0-9]{6}$/.test(code)){document.getElementById("lobbyError").textContent="올바른 초대 코드가 아닙니다.";return;}
+if(!/^[A-Z0-9]{6}$/.test(code)){
+document.getElementById("lobbyError").textContent="올바른 초대 코드가 아닙니다.";
+return;
+}
 const ref=db.ref("chessRooms/"+code);
 document.getElementById("lobbyError").textContent="방 정보를 확인하고 있습니다...";
 try{
-const initial=await ref.once("value");
-const initialData=initial.val();
-if(!initialData)throw Error("해당 방이 존재하지 않습니다.");
-if(initialData.host===playerId){enterRoom(code,ref,"host");return;}
-if(initialData.guest===playerId){enterRoom(code,ref,"guest");return;}
-if(initialData.guest!==null&&initialData.guest!==undefined)throw Error("이미 다른 플레이어가 참가한 방입니다.");
-if(initialData.status!=="waiting")throw Error("현재 참가할 수 없는 방입니다: "+initialData.status);
+let initial=(await ref.once("value")).val();
+if(!initial)throw Error("서버에서 해당 방을 찾지 못했습니다. 방 코드가 맞는지, 호스트가 방을 유지 중인지 확인하세요.");
+if(initial.host===playerId){enterRoom(code,ref,"host");return;}
+if(initial.guest===playerId){enterRoom(code,ref,"guest");return;}
+if(initial.guest!==null&&initial.guest!==undefined)throw Error("이미 다른 플레이어가 참가한 방입니다.");
+if(initial.status!=="waiting")throw Error("현재 참가할 수 없는 방 상태입니다: "+initial.status);
+let result=null;
+for(let attempt=0;attempt<2;attempt++){
 document.getElementById("lobbyError").textContent="방 참가를 처리하고 있습니다...";
-const result=await ref.transaction(data=>{
+result=await ref.transaction(data=>{
 if(!data)return;
 if(data.host===playerId||data.guest===playerId)return data;
 if(data.guest!==null&&data.guest!==undefined)return;
 if(data.status!=="waiting")return;
 return {...data,guest:playerId,status:"countdown",startAt:Date.now()+5000,pgn:"",lastMove:null};
 },undefined,false);
-if(!result.committed){
-const latest=result.snapshot.val();
-if(!latest)throw Error("방이 삭제되었습니다.");
-if(latest.host===playerId||latest.guest===playerId){enterRoom(code,ref,latest.host===playerId?"host":"guest");return;}
+if(result.committed)break;
+const latestSnapshot=await ref.once("value");
+const latest=latestSnapshot.val();
+if(!latest)throw Error("방의 데이터가 서버에서 사라졌습니다. 호스트에게 새 방을 만들어 달라고 해 주세요.");
+if(latest.host===playerId){enterRoom(code,ref,"host");return;}
+if(latest.guest===playerId){enterRoom(code,ref,"guest");return;}
 if(latest.guest!==null&&latest.guest!==undefined)throw Error("이미 다른 플레이어가 참가한 방입니다.");
-if(latest.status!=="waiting")throw Error("참가할 수 없는 방 상태입니다: "+latest.status);
-throw Error("참가 트랜잭션이 중단되었습니다.");
+if(latest.status!=="waiting")throw Error("방은 존재하지만 현재 참가할 수 없는 상태입니다: "+latest.status);
+}
+if(!result||!result.committed){
+const latest=(await ref.once("value")).val();
+if(!latest)throw Error("방의 데이터가 서버에서 사라졌습니다. 호스트에게 새 방을 만들어 달라고 해 주세요.");
+if(latest.guest!==null&&latest.guest!==undefined)throw Error("이미 다른 플레이어가 참가한 방입니다.");
+throw Error("방은 존재하지만 참가 등록이 완료되지 않았습니다. Firebase Realtime Database의 읽기·쓰기 규칙과 연결 상태를 확인하세요.");
 }
 const data=result.snapshot.val();
-if(!data||data.host!==playerId&&data.guest!==playerId)throw Error("참가자 등록 결과를 확인할 수 없습니다.");
+if(!data)throw Error("참가 등록 결과를 서버에서 확인하지 못했습니다.");
 const role=data.host===playerId?"host":"guest";
 if(role==="guest")ref.child("guest").onDisconnect().remove().catch(e=>console.error("자동 퇴장 등록 실패:",e));
-else ref.onDisconnect().remove().catch(e=>console.error("호스트 자동 퇴장 등록 실패:",e));
 enterRoom(code,ref,role);
-}catch(e){console.error("방 참가 오류:",e);document.getElementById("lobbyError").textContent="방 참가 실패: "+(e.code?e.code+" / ":"")+e.message;}
+}catch(e){
+console.error("방 참가 오류:",e);
+document.getElementById("lobbyError").textContent="방 참가 실패: "+(e.code?e.code+" / ":"")+e.message;
+}
 }
 function enterRoom(code,ref,role){
 roomId=code;roomRef=ref;roomRole=role;mode="multi";roomData=null;game.reset();lastMove=null;resetSelection();
