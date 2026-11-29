@@ -25,7 +25,15 @@ document.getElementById("singleMenuButton").addEventListener("click",()=>showScr
 document.getElementById("multiMenuButton").addEventListener("click",()=>showScreen("lobbyScreen"));
 </script>
 <script>
-const firebaseConfig={apiKey:"YOUR_API_KEY",authDomain:"YOUR_PROJECT.firebaseapp.com",databaseURL:"https://YOUR_PROJECT-default-rtdb.firebaseio.com",projectId:"YOUR_PROJECT",storageBucket:"YOUR_PROJECT.appspot.com",messagingSenderId:"YOUR_SENDER_ID",appId:"YOUR_APP_ID"};
+const firebaseConfig = {
+  apiKey: "AIzaSyB3FNkN2tSsypyOsCOQxJDjOC-412O9FXY",
+  authDomain: "chess-game-c1ecf.firebaseapp.com",
+  databaseURL: "https://chess-game-c1ecf-default-rtdb.firebaseio.com",
+  projectId: "chess-game-c1ecf",
+  storageBucket: "chess-game-c1ecf.firebasestorage.app",
+  messagingSenderId: "245801999526",
+  appId: "1:245801999526:web:479619ef5428685822e867"
+};
 let db,uid,playerId,firebaseReady=false;
 function generatePlayerId(){return "p_"+(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+"_"+Math.random().toString(36).slice(2)+"_"+Math.random().toString(36).slice(2));}
 try{
