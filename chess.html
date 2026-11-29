@@ -28,80 +28,33 @@ const firebaseConfig = {
   messagingSenderId: "245801999526",
   appId: "1:245801999526:web:479619ef5428685822e867"
 };
-let db,uid,firebaseReady=false;
-try{firebase.initializeApp(firebaseConfig);db=firebase.database();firebase.auth().signInAnonymously().then(x=>{uid=x.user.uid;firebaseReady=true;document.getElementById("connectionText").textContent="온라인 서비스 연결 완료";const code=new URLSearchParams(location.search).get("room");if(code){document.getElementById("roomInput").value=code.toUpperCase();joinRoom();}}).catch(e=>{document.getElementById("connectionText").textContent="Firebase 인증 오류: "+e.message;});}catch(e){document.getElementById("connectionText").textContent="Firebase 설정을 확인하세요.";}
-const game=new Chess(),board=document.getElementById("board"),status=document.getElementById("status"),turn=document.getElementById("turn"),moves=document.getElementById("moves"),promotion=document.getElementById("promotion");
-const symbols={w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"},b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"}};
-let selected=null,targets=[],lastMove=null,pending=null,mode="single",difficulty=1,roomId=null,roomRef=null,roomListener=null,roomRole=null,roomData=null,countdownTimer=null,aiThinking=false,syncLock=false,leaving=false;
-function showScreen(id){document.querySelectorAll(".screen").forEach(x=>x.classList.remove("active"));document.getElementById(id).classList.add("active");}
-function resetSelection(){selected=null;targets=[];pending=null;promotion.classList.remove("show");}
-function startSingle(level){mode="single";difficulty=level;game.reset();lastMove=null;resetSelection();aiThinking=false;document.getElementById("playerInfo").textContent="싱글 플레이 · "+["","쉬움","보통","어려움"][level];showScreen("gameScreen");render();}
-function randomCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
-async function createRoom(){if(!firebaseReady){document.getElementById("lobbyError").textContent="Firebase 연결이 완료되지 않았습니다. 설정과 인증 상태를 확인하세요.";return;}document.getElementById("lobbyError").textContent="방을 만들고 있습니다...";try{let code,ref,result;for(let i=0;i<8;i++){code=randomCode();ref=db.ref("chessRooms/"+code);result=await ref.transaction(x=>x===null?{host:uid,guest:null,status:"waiting",startAt:null,pgn:"",lastMove:null}:undefined);if(result.committed)break;}if(!result||!result.committed)throw Error("방을 만들지 못했습니다. 다시 시도하세요.");document.getElementById("lobbyError").textContent="";enterRoom(code,ref,"host");}catch(e){document.getElementById("lobbyError").textContent="방 생성 실패: "+e.message;}}
-
-async function joinRoom(){
-  if(!firebaseReady||!uid){
-    document.getElementById("lobbyError").textContent="Firebase 인증이 완료되지 않았습니다.";
-    return;
-  }
-  const code=document.getElementById("roomInput").value.trim().toUpperCase();
-  if(!/^[A-Z0-9]{6}$/.test(code)){
-    document.getElementById("lobbyError").textContent="올바른 초대 코드가 아닙니다.";
-    return;
-  }
-  const ref=db.ref("chessRooms/"+code);
-  document.getElementById("lobbyError").textContent="방 정보를 확인하고 있습니다...";
-  try{
-    const initial=await ref.once("value");
-    const initialData=initial.val();
-    if(!initialData)throw Error("해당 방이 존재하지 않습니다.");
-    if(initialData.host===uid||initialData.guest===uid){
-      enterRoom(code,ref,initialData.host===uid?"host":"guest");
-      return;
-    }
-    if(initialData.guest!==null&&initialData.guest!==undefined){
-      throw Error("이미 다른 플레이어가 참가한 방입니다.");
-    }
-    if(initialData.status!=="waiting"){
-      throw Error("현재 참가할 수 없는 방입니다: "+initialData.status);
-    }
-    document.getElementById("lobbyError").textContent="방 참가를 처리하고 있습니다...";
-    const result=await ref.transaction(data=>{
-      if(!data)return;
-      if(data.host===uid||data.guest===uid)return data;
-      if(data.guest!==null&&data.guest!==undefined)return;
-      if(data.status!=="waiting")return;
-      return {
-        ...data,
-        guest:uid,
-        status:"countdown",
-        startAt:Date.now()+5000,
-        pgn:"",
-        lastMove:null
-      };
-    },undefined,false);
-    if(!result.committed){
-      const latest=result.snapshot.val();
-      if(!latest)throw Error("방이 삭제되었습니다.");
-      if(latest.host===uid||latest.guest===uid){
-        enterRoom(code,ref,latest.host===uid?"host":"guest");
-        return;
-      }
-      if(latest.guest!==null&&latest.guest!==undefined)throw Error("이미 다른 플레이어가 참가한 방입니다.");
-      if(latest.status!=="waiting")throw Error("참가할 수 없는 방 상태입니다: "+latest.status);
-      throw Error("참가 트랜잭션이 중단되었습니다.");
-    }
-    const data=result.snapshot.val();
-    const role=data.host===uid?"host":"guest";
-    if(role==="guest"){
-      ref.child("guest").onDisconnect().remove().catch(e=>console.error("자동 퇴장 등록 실패:",e));
-    }
-    enterRoom(code,ref,role);
-  }catch(e){
-    console.error("방 참가 오류:",e);
-    document.getElementById("lobbyError").textContent="방 참가 실패: "+(e.code?e.code+" / ":"")+e.message;
-  }
+let db,uid,playerId,firebaseReady=false;
+try{
+firebase.initializeApp(firebaseConfig);
+db=firebase.database();
+firebase.auth().signInAnonymously().then(x=>{
+uid=x.user.uid;
+playerId=sessionStorage.getItem("chessPlayerId");
+if(!playerId){
+playerId="p_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2);
+sessionStorage.setItem("chessPlayerId",playerId);
 }
+firebaseReady=true;
+document.getElementById("connectionText").textContent="온라인 서비스 연결 완료";
+const code=new URLSearchParams(location.search).get("room");
+if(code){
+document.getElementById("roomInput").value=code.toUpperCase();
+joinRoom();
+}
+}).catch(e=>{
+console.error("Firebase 인증 오류:",e);
+document.getElementById("connectionText").textContent="Firebase 인증 오류: "+e.code+" / "+e.message;
+});
+}catch(e){
+console.error(e);
+document.getElementById("connectionText").textContent="Firebase 설정 오류: "+e.message;
+}
+
 
 function enterRoom(code,ref,role){roomId=code;roomRef=ref;roomRole=role;mode="multi";roomData=null;game.reset();lastMove=null;resetSelection();document.getElementById("roomCode").textContent=code;document.getElementById("inviteLink").textContent=location.origin+location.pathname+"?room="+code;document.getElementById("waitingTitle").textContent=role==="host"?"방이 생성되었습니다":"방에 참가했습니다";showScreen("waitingScreen");listenRoom();}
 function listenRoom(){if(roomListener)roomRef.off("value",roomListener);roomListener=snapshot=>{const data=snapshot.val();if(!data){if(!leaving){clearRoomLocal();showScreen("menuScreen");alert("방이 종료되었습니다.");}return;}if(roomRole==="guest"&&data.guest!==uid){clearRoomLocal();showScreen("menuScreen");alert("방 연결이 종료되었습니다.");return;}roomData=data;if(roomRole==="host"&&!data.guest&&data.status!=="waiting"){roomRef.update({status:"waiting",startAt:null,pgn:"",lastMove:null});}if(!data.guest||data.status==="waiting"){clearInterval(countdownTimer);document.getElementById("waitingText").textContent="상대방을 기다리고 있습니다. (현재 1/2명)";document.getElementById("countdown").textContent="";showScreen("waitingScreen");}else if(data.status==="countdown"){document.getElementById("waitingText").textContent="두 플레이어가 모였습니다. 곧 시작합니다! (2/2명)";showScreen("waitingScreen");runCountdown(data.startAt);}else if(data.status==="playing"){clearInterval(countdownTimer);if(!document.getElementById("gameScreen").classList.contains("active")){game.reset();if(data.pgn)game.load_pgn(data.pgn);lastMove=data.lastMove||null;document.getElementById("playerInfo").textContent=roomRole==="host"?"멀티 플레이 · 백(White)":"멀티 플레이 · 흑(Black)";showScreen("gameScreen");}if(data.pgn&&game.pgn()!==data.pgn){syncLock=true;game.reset();game.load_pgn(data.pgn);lastMove=data.lastMove||null;resetSelection();syncLock=false;}render();}};roomRef.on("value",roomListener);}
