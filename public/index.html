@@ -60,14 +60,13 @@ const firebaseConfig = {
   messagingSenderId: "245801999526",
   appId: "1:245801999526:web:479619ef5428685822e867"
 };
-let db,uid,playerId,firebaseReady=false,auth,cloud,currentProfile=null,isAdmin=false;
 let rankedQueueRef=null,rankedQueueListener=null,rankedMatchId=null,rankedMatchRef=null,rankedMatchListener=null,rankedMatchData=null,rankedMovePending=false,rankedColor=null;
 try{
 if(typeof firebase==="undefined")throw Error("Firebase 라이브러리를 불러오지 못했습니다.");
 firebase.initializeApp(firebaseConfig);
 db=firebase.database();
 auth=firebase.auth();
-cloud=firebase.functions("us-central1");
+cloud=firebase.app().functions("us-central1");
 auth.onAuthStateChanged(async user=>{
 uid=user?user.uid:null;
 playerId=uid;
