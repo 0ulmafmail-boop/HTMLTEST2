@@ -60,8 +60,6 @@ const game=new Chess(),board=document.getElementById("board"),status=document.ge
 const symbols={w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"},b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"}};
 let selected=null,targets=[],lastMove=null,pending=null,mode="single",difficulty=1,roomId=null,roomRef=null,roomListener=null,roomRole=null,roomData=null,countdownTimer=null,aiThinking=false,syncLock=false,leaving=false;
 let matchmakingActive=false,matchmakingGeneration=0,matchmakingTicketRef=null,matchmakingListener=null,matchmakingRoomWatchRef=null,matchmakingRoomWatchListener=null,matchmakingSearchTimer=null,matchmakingClaim=null,matchmakingWatchingCode=null;
-function resetSelection(){selected=null;targets=[];pending=null;promotion.classList.remove("show");}
-function startSingle(level){mode="single";difficulty=level;game.reset();lastMove=null;resetSelection();aiThinking=false;document.getElementById("playerInfo").textContent="싱글 플레이 · "+["","쉬움","보통","어려움"][level];showScreen("gameScreen");render();}
 function randomCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
 function showRandomMatchWaiting(message){
 document.getElementById("waitingTitle").textContent="랜덤 매치";
@@ -77,7 +75,7 @@ showScreen("waitingScreen");
 function scheduleRandomSearch(generation){
 clearTimeout(matchmakingSearchTimer);
 if(!matchmakingActive||generation!==matchmakingGeneration)return;
-matchmakingSearchTimer=setTimeout(()=>attemptRandomMatch(generation),900+Math.random()*700);
+matchmakingSearchTimer=setTimeout(()=>attemptRandomMatch(generation),1200+Math.random()*900);
 }
 async function finishMatchmakingLocal(removeTicket=true){
 const ticketRef=matchmakingTicketRef;
@@ -94,15 +92,13 @@ matchmakingListener=null;
 matchmakingRoomWatchRef=null;
 matchmakingRoomWatchListener=null;
 matchmakingWatchingCode=null;
+matchmakingClaim=null;
 try{
-if(ticketRef){
-await ticketRef.onDisconnect().cancel();
-if(removeTicket)await ticketRef.remove();
-}
+if(ticketRef){await ticketRef.onDisconnect().cancel();if(removeTicket)await ticketRef.remove();}
 }catch(e){console.warn("매칭 대기 항목 정리 실패:",e);}
 }
 function watchForRandomRoom(ticket,generation){
-if(!matchmakingActive||generation!==matchmakingGeneration||!ticket.roomCode||!ticket.guestId)return;
+if(!matchmakingActive||generation!==matchmakingGeneration||ticket.role!=="host"||!ticket.roomCode||!ticket.guestId)return;
 if(matchmakingWatchingCode===ticket.roomCode)return;
 matchmakingWatchingCode=ticket.roomCode;
 clearTimeout(matchmakingSearchTimer);
@@ -114,8 +110,7 @@ matchmakingRoomWatchRef=ref;
 matchmakingRoomWatchListener=snapshot=>{
 if(!matchmakingActive||generation!==matchmakingGeneration){ref.off("value",matchmakingRoomWatchListener);return;}
 const data=snapshot.val();
-if(!data)return;
-if(data.host!==playerId||data.guest!==ticket.guestId)return;
+if(!data||data.host!==playerId||data.guest!==ticket.guestId)return;
 const listener=matchmakingRoomWatchListener;
 ref.off("value",listener);
 finishMatchmakingLocal(true).then(()=>enterRoom(code,ref,"host"));
@@ -124,6 +119,45 @@ ref.on("value",matchmakingRoomWatchListener,error=>{
 console.error("랜덤 매치 방 연결 오류:",error);
 document.getElementById("waitingText").textContent="방 연결 오류: "+error.message;
 });
+}
+async function createRandomRoomForGuest(ticket,generation){
+if(!matchmakingActive||generation!==matchmakingGeneration||ticket.role!=="guest"||!ticket.hostId||!ticket.roomCode)return;
+if(matchmakingClaim&&matchmakingClaim.roomCode===ticket.roomCode)return;
+matchmakingClaim={roomCode:ticket.roomCode,hostId:ticket.hostId};
+clearTimeout(matchmakingSearchTimer);
+document.getElementById("waitingText").textContent="상대를 찾았습니다. 게임 방을 준비하고 있습니다...";
+const queueRef=db.ref("chessRooms/_matchmaking/queue");
+const hostTicketRef=queueRef.child(ticket.hostId);
+const roomRef=db.ref("chessRooms/"+ticket.roomCode);
+try{
+const hostTicket=(await hostTicketRef.once("value")).val();
+if(!hostTicket||hostTicket.status!=="matched"||hostTicket.role!=="host"||hostTicket.guestId!==playerId||hostTicket.roomCode!==ticket.roomCode)throw Error("상대방이 매칭을 취소했거나 연결이 끊겼습니다.");
+const result=await roomRef.transaction(existing=>existing===null?{host:ticket.hostId,guest:playerId,status:"countdown",startAt:Date.now()+5000,pgn:"",lastMove:null,matchType:"random"}:undefined,undefined,false);
+if(!result.committed)throw Error("랜덤 매치 방을 생성하지 못했습니다.");
+const verify=(await hostTicketRef.once("value")).val();
+if(!verify||verify.status!=="matched"||verify.guestId!==playerId||verify.roomCode!==ticket.roomCode){
+await roomRef.transaction(room=>room&&room.host===ticket.hostId&&room.guest===playerId&&room.status==="countdown"?null:undefined,undefined,false);
+throw Error("상대방의 매칭이 취소되었습니다.");
+}
+await finishMatchmakingLocal(true);
+enterRoom(ticket.roomCode,roomRef,"guest");
+}catch(e){
+console.error("랜덤 매치 방 생성 오류:",e);
+try{
+await queueRef.transaction(queue=>{
+if(!queue)return;
+queue={...queue};
+const mine=queue[playerId];
+if(mine&&mine.status==="matched"&&mine.roomCode===ticket.roomCode)queue[playerId]={playerId,status:"waiting",createdAt:Date.now()};
+return queue;
+},undefined,false);
+}catch(resetError){console.error("매칭 대기 상태 복구 실패:",resetError);}
+matchmakingClaim=null;
+if(matchmakingActive&&generation===matchmakingGeneration){
+document.getElementById("waitingText").textContent="매칭 연결이 실패했습니다. 다시 상대를 찾고 있습니다...";
+scheduleRandomSearch(generation);
+}
+}
 }
 async function startRandomMatch(){
 if(!firebaseReady||!playerId||!firebase.auth().currentUser){
@@ -144,14 +178,13 @@ await ticketRef.onDisconnect().remove();
 matchmakingListener=snapshot=>{
 if(!matchmakingActive||generation!==matchmakingGeneration)return;
 const ticket=snapshot.val();
-if(ticket&&ticket.status==="matched"&&ticket.roomCode&&ticket.guestId)watchForRandomRoom(ticket,generation);
+if(ticket&&ticket.status==="matched"&&ticket.role==="host")watchForRandomRoom(ticket,generation);
 };
 ticketRef.on("value",matchmakingListener,error=>{
 console.error("랜덤 매치 대기열 오류:",error);
 document.getElementById("waitingText").textContent="대기열 오류: "+error.message;
 });
-await ticketRef.set({playerId,status:"waiting",createdAt:Date.now()});
-await attemptRandomMatch(generation);
+await attemptRandomMatch(generation,true);
 }catch(e){
 console.error("랜덤 매치 시작 오류:",e);
 await cancelRandomMatch(false);
@@ -159,79 +192,46 @@ showScreen("lobbyScreen");
 document.getElementById("lobbyError").textContent="랜덤 매치 실패: "+(e.code?e.code+" / ":"")+e.message;
 }
 }
-async function attemptRandomMatch(generation){
+async function attemptRandomMatch(generation,initial=false){
 if(!matchmakingActive||generation!==matchmakingGeneration||!matchmakingTicketRef)return;
-const myTicketRef=matchmakingTicketRef;
+const queueRef=db.ref("chessRooms/_matchmaking/queue");
 try{
-const lock=await myTicketRef.transaction(ticket=>{
-if(ticket&&ticket.status==="waiting")return {...ticket,status:"searching"};
-return;
-},undefined,false);
-if(!lock.committed){
-const current=(await myTicketRef.once("value")).val();
-if(current&&current.status==="matched")watchForRandomRoom(current,generation);
-else if(current&&current.status==="waiting")scheduleRandomSearch(generation);
-return;
+const roomCode=randomCode();
+const now=Date.now();
+const result=await queueRef.transaction(current=>{
+const queue={...(current||{})};
+let mine=queue[playerId];
+if(mine&&mine.status==="matched")return;
+for(const [id,ticket] of Object.entries(queue)){
+if(id!==playerId&&ticket&&ticket.status==="waiting"&&now-(ticket.createdAt||0)>120000)delete queue[id];
 }
-const queueSnapshot=await db.ref("chessRooms/_matchmaking/queue").once("value");
-const queue=queueSnapshot.val()||{};
+mine=queue[playerId];
+if(!mine||mine.status!=="waiting"){
+mine={playerId,status:"waiting",createdAt:now};
+queue[playerId]=mine;
+}
 const candidates=Object.entries(queue)
-.filter(([id,ticket])=>id!==playerId&&ticket&&ticket.status==="waiting"&&Date.now()-(ticket.createdAt||0)<120000)
+.filter(([id,ticket])=>id!==playerId&&ticket&&ticket.status==="waiting"&&now-(ticket.createdAt||0)<=120000)
 .sort((a,b)=>(a[1].createdAt||0)-(b[1].createdAt||0));
-for(const [candidateId,candidateTicket] of candidates){
-if(!matchmakingActive||generation!==matchmakingGeneration)return;
-const code=randomCode();
-const candidateRef=db.ref("chessRooms/_matchmaking/queue/"+candidateId);
-const claim=await candidateRef.transaction(ticket=>{
-if(!ticket||ticket.status!=="waiting"||Date.now()-(ticket.createdAt||0)>=120000)return;
-return {...ticket,status:"matched",guestId:playerId,roomCode:code,matchedAt:Date.now()};
+if(!candidates.length){if(!current||!current[playerId])return queue;return;}
+const [hostId,hostTicket]=candidates[0];
+queue[hostId]={...hostTicket,status:"matched",role:"host",guestId:playerId,roomCode,matchedAt:now};
+queue[playerId]={...mine,status:"matched",role:"guest",hostId,roomCode,matchedAt:now};
+return queue;
 },undefined,false);
-if(!claim.committed)continue;
-matchmakingClaim={ticketRef:candidateRef,roomCode:code,hostId:candidateId,roomRef:null};
-try{
-const verified=(await candidateRef.once("value")).val();
-if(!verified||verified.status!=="matched"||verified.guestId!==playerId||verified.roomCode!==code)throw Error("상대방이 매칭을 취소했습니다.");
-const roomRef=db.ref("chessRooms/"+code);
-const roomResult=await roomRef.transaction(existing=>existing===null?{host:candidateId,guest:playerId,status:"countdown",startAt:Date.now()+5000,pgn:"",lastMove:null,matchType:"random"}:undefined,undefined,false);
-if(!roomResult.committed)throw Error("랜덤 매치 방을 생성하지 못했습니다.");
-matchmakingClaim.roomRef=roomRef;
-const finalTicket=(await candidateRef.once("value")).val();
-if(!finalTicket||finalTicket.status!=="matched"||finalTicket.guestId!==playerId||finalTicket.roomCode!==code){
-await roomRef.remove();
-throw Error("상대방이 매칭을 취소했습니다.");
-}
-matchmakingClaim=null;
-await finishMatchmakingLocal(true);
-enterRoom(code,roomRef,"guest");
-return;
-}catch(e){
-console.warn("상대 연결 재시도:",e);
-try{
-await candidateRef.transaction(ticket=>{
-if(ticket&&ticket.status==="matched"&&ticket.guestId===playerId&&ticket.roomCode===code)return {...ticket,status:"waiting",guestId:null,roomCode:null,matchedAt:null};
-return;
-},undefined,false);
-}catch(rollbackError){console.error("매칭 예약 복구 실패:",rollbackError);}
-if(matchmakingClaim&&matchmakingClaim.roomRef){
-try{await matchmakingClaim.roomRef.transaction(room=>room&&room.host===candidateId&&room.guest===playerId&&room.status==="countdown"?null:undefined,undefined,false);}catch(removeError){console.error("매칭 방 정리 실패:",removeError);}
-}
-matchmakingClaim=null;
+const mine=(result.snapshot.val()||{})[playerId]||(await matchmakingTicketRef.once("value")).val();
 if(!matchmakingActive||generation!==matchmakingGeneration)return;
-}
-}
-if(!matchmakingActive||generation!==matchmakingGeneration)return;
-await myTicketRef.transaction(ticket=>{
-if(ticket&&ticket.status==="searching")return {...ticket,status:"waiting"};
+if(mine&&mine.status==="matched"){
+if(mine.role==="guest")await createRandomRoomForGuest(mine,generation);
+else if(mine.role==="host")watchForRandomRoom(mine,generation);
 return;
-},undefined,false);
-if(matchmakingActive&&generation===matchmakingGeneration){
+}
 document.getElementById("waitingText").textContent="랜덤 상대를 찾고 있습니다...";
 scheduleRandomSearch(generation);
-}
 }catch(e){
 console.error("랜덤 매칭 검색 오류:",e);
 if(matchmakingActive&&generation===matchmakingGeneration){
-document.getElementById("waitingText").textContent="매칭 서버 오류: "+e.message;
+document.getElementById("waitingText").textContent="매칭 서버 오류: "+(e.code?e.code+" / ":"")+e.message;
 scheduleRandomSearch(generation);
 }
 }
@@ -242,7 +242,7 @@ const ownTicket=matchmakingTicketRef;
 const ownListener=matchmakingListener;
 const watchRef=matchmakingRoomWatchRef;
 const watchListener=matchmakingRoomWatchListener;
-const claim=matchmakingClaim;
+const generation=matchmakingGeneration;
 matchmakingActive=false;
 matchmakingGeneration++;
 clearTimeout(matchmakingSearchTimer);
@@ -250,19 +250,27 @@ matchmakingSearchTimer=null;
 if(ownTicket&&ownListener)ownTicket.off("value",ownListener);
 if(watchRef&&watchListener)watchRef.off("value",watchListener);
 try{
-if(ownTicket){await ownTicket.onDisconnect().cancel();await ownTicket.remove();}
-}catch(e){console.error("매칭 대기 취소 오류:",e);}
-if(claim){
-try{
-await claim.ticketRef.transaction(ticket=>{
-if(ticket&&ticket.status==="matched"&&ticket.guestId===playerId&&ticket.roomCode===claim.roomCode)return {...ticket,status:"waiting",guestId:null,roomCode:null,matchedAt:null};
-return;
+if(ownTicket){
+const queueRef=db.ref("chessRooms/_matchmaking/queue");
+const own=(await ownTicket.once("value")).val();
+if(own&&own.status==="matched"){
+if(own.role==="guest"&&own.hostId&&own.roomCode){
+const roomRef=db.ref("chessRooms/"+own.roomCode);
+await roomRef.transaction(room=>room&&room.host===own.hostId&&room.guest===playerId&&room.status==="countdown"?null:undefined,undefined,false);
+}
+await queueRef.transaction(queue=>{
+if(!queue)return;
+queue={...queue};
+delete queue[playerId];
+const otherId=own.role==="host"?own.guestId:own.hostId;
+const other=otherId&&queue[otherId];
+if(other&&other.status==="matched"&&other.roomCode===own.roomCode){queue[otherId]={playerId:otherId,status:"waiting",createdAt:Date.now()};}
+return queue;
 },undefined,false);
-}catch(e){console.error("상대 대기열 복구 오류:",e);}
-if(claim.roomRef){
-try{await claim.roomRef.transaction(room=>room&&room.host===claim.hostId&&room.guest===playerId&&room.status==="countdown"?null:undefined,undefined,false);}catch(e){console.error("랜덤 방 취소 오류:",e);}
+}else await ownTicket.remove();
+await ownTicket.onDisconnect().cancel();
 }
-}
+}catch(e){console.error("매칭 취소 오류:",e);}
 matchmakingTicketRef=null;
 matchmakingListener=null;
 matchmakingRoomWatchRef=null;
