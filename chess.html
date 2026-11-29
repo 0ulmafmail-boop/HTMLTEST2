@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -14,27 +13,23 @@
 </style>
 </head>
 <body>
-<div class="screen active" id="menuScreen"><div class="menu"><div class="logo">♟</div><h1>CHESS</h1><p>친구와 함께 체스를 즐겨보세요.</p><button class="btn primary" onclick="showScreen('difficultyScreen')">싱글 플레이</button><button class="btn" onclick="showScreen('lobbyScreen')">멀티 플레이</button><p class="small" id="connectionText">서버 연결 확인 중...</p></div></div>
-<div class="screen" id="difficultyScreen"><div class="menu"><h1>난이도 선택</h1><p>컴퓨터의 난이도를 선택하세요.</p><button class="btn primary" onclick="startSingle(1)">쉬움</button><button class="btn primary" onclick="startSingle(2)">보통</button><button class="btn primary" onclick="startSingle(3)">어려움</button><button class="btn" onclick="showScreen('menuScreen')">뒤로</button></div></div>
-<div class="screen" id="lobbyScreen"><div class="menu"><h1>멀티 플레이</h1><p>새로운 방을 만들거나 친구의 방에 참가하세요.</p><button class="btn primary" onclick="createRoom()">새 방 만들기</button><input class="input" id="roomInput" maxlength="8" placeholder="방 코드"><button class="btn" onclick="joinRoom()">방 참가</button><button class="btn" onclick="showScreen('menuScreen')">뒤로</button><p class="small" id="lobbyError"></p></div></div>
-<div class="screen" id="waitingScreen"><div class="menu"><h1 id="waitingTitle">대기실</h1><p>친구에게 아래 초대 링크를 보내세요.</p><div class="room-code" id="roomCode"></div><div class="room-link" id="inviteLink"></div><button class="btn primary" onclick="copyInvite()">초대 링크 복사</button><p id="waitingText">상대방을 기다리고 있습니다.</p><div id="countdown"></div><button class="btn" onclick="leaveRoom()">방 나가기</button></div></div>
-<div class="screen" id="gameScreen"><div class="game-layout"><div class="game-main"><div class="game-header"><h1>♟ Chess</h1><span id="turn">White</span></div><div class="status" id="status">White to move</div><div class="board" id="board"></div><div class="controls"><button class="btn" id="undo">↶ 무르기</button><button class="btn primary" id="restart">⟳ 재시작</button><button class="btn" onclick="exitGame()">나가기</button></div></div><div class="panel"><h2>이동 기록</h2><div class="moves" id="moves"></div><p id="playerInfo" class="small"></p></div></div></div>
+<div class="screen active" id="menuScreen"><div class="menu"><div class="logo">♟</div><h1>CHESS</h1><p>친구와 함께 체스를 즐겨보세요.</p><button type="button" class="btn primary" id="singleMenuButton">싱글 플레이</button><button type="button" class="btn" id="multiMenuButton">멀티 플레이</button><p class="small" id="connectionText">서버 연결 확인 중...</p></div></div>
+<div class="screen" id="difficultyScreen"><div class="menu"><h1>난이도 선택</h1><p>컴퓨터의 난이도를 선택하세요.</p><button type="button" class="btn primary" data-level="1">쉬움</button><button type="button" class="btn primary" data-level="2">보통</button><button type="button" class="btn primary" data-level="3">어려움</button><button type="button" class="btn" id="difficultyBackButton">뒤로</button></div></div>
+<div class="screen" id="lobbyScreen"><div class="menu"><h1>멀티 플레이</h1><p>새로운 방을 만들거나 친구의 방에 참가하세요.</p><button type="button" class="btn primary" id="createRoomButton">새 방 만들기</button><input class="input" id="roomInput" maxlength="8" placeholder="방 코드"><button type="button" class="btn" id="joinRoomButton">방 참가</button><button type="button" class="btn" id="lobbyBackButton">뒤로</button><p class="small" id="lobbyError"></p></div></div>
+<div class="screen" id="waitingScreen"><div class="menu"><h1 id="waitingTitle">대기실</h1><p>친구에게 아래 초대 링크를 보내세요.</p><div class="room-code" id="roomCode"></div><div class="room-link" id="inviteLink"></div><button type="button" class="btn primary" id="copyInviteButton">초대 링크 복사</button><p id="waitingText">상대방을 기다리고 있습니다.</p><div id="countdown"></div><button type="button" class="btn" id="leaveRoomButton">방 나가기</button></div></div>
+<div class="screen" id="gameScreen"><div class="game-layout"><div class="game-main"><div class="game-header"><h1>♟ Chess</h1><span id="turn">White</span></div><div class="status" id="status">White to move</div><div class="board" id="board"></div><div class="controls"><button type="button" class="btn" id="undo">↶ 무르기</button><button type="button" class="btn primary" id="restart">⟳ 재시작</button><button type="button" class="btn" id="exitGameButton">나가기</button></div></div><div class="panel"><h2>이동 기록</h2><div class="moves" id="moves"></div><p id="playerInfo" class="small"></p></div></div></div>
 <div class="promotion" id="promotion"><div class="promotion-box"><h2>승격할 기물을 선택하세요</h2><div class="promotion-pieces" id="promotionPieces"></div></div></div>
 <script>
-const firebaseConfig = {
-  apiKey: "AIzaSyB3FNkN2tSsypyOsCOQxJDjOC-412O9FXY",
-  authDomain: "chess-game-c1ecf.firebaseapp.com",
-  databaseURL: "https://chess-game-c1ecf-default-rtdb.firebaseio.com",
-  projectId: "chess-game-c1ecf",
-  storageBucket: "chess-game-c1ecf.firebasestorage.app",
-  messagingSenderId: "245801999526",
-  appId: "1:245801999526:web:479619ef5428685822e867"
-};
+function showScreen(id){document.querySelectorAll(".screen").forEach(x=>x.classList.remove("active"));const screen=document.getElementById(id);if(screen)screen.classList.add("active");}
+document.getElementById("singleMenuButton").addEventListener("click",()=>showScreen("difficultyScreen"));
+document.getElementById("multiMenuButton").addEventListener("click",()=>showScreen("lobbyScreen"));
+</script>
+<script>
+const firebaseConfig={apiKey:"YOUR_API_KEY",authDomain:"YOUR_PROJECT.firebaseapp.com",databaseURL:"https://YOUR_PROJECT-default-rtdb.firebaseio.com",projectId:"YOUR_PROJECT",storageBucket:"YOUR_PROJECT.appspot.com",messagingSenderId:"YOUR_SENDER_ID",appId:"YOUR_APP_ID"};
 let db,uid,playerId,firebaseReady=false;
-function generatePlayerId(){
-return "p_"+(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+"_"+Math.random().toString(36).slice(2)+"_"+Math.random().toString(36).slice(2));
-}
+function generatePlayerId(){return "p_"+(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+"_"+Math.random().toString(36).slice(2)+"_"+Math.random().toString(36).slice(2));}
 try{
+if(typeof firebase==="undefined")throw Error("Firebase 라이브러리를 불러오지 못했습니다.");
 firebase.initializeApp(firebaseConfig);
 db=firebase.database();
 firebase.auth().signInAnonymously().then(x=>{
@@ -43,71 +38,50 @@ playerId=generatePlayerId();
 firebaseReady=true;
 document.getElementById("connectionText").textContent="온라인 서비스 연결 완료";
 const code=new URLSearchParams(location.search).get("room");
-if(code){
-document.getElementById("roomInput").value=code.toUpperCase();
-joinRoom();
-}
+if(code){document.getElementById("roomInput").value=code.toUpperCase();showScreen("lobbyScreen");joinRoom();}
 }).catch(e=>{
 console.error("Firebase 인증 오류:",e);
 document.getElementById("connectionText").textContent="Firebase 인증 오류: "+e.code+" / "+e.message;
 });
-}catch(e){
-console.error("Firebase 초기화 오류:",e);
-document.getElementById("connectionText").textContent="Firebase 설정 오류: "+e.message;
+}catch(e){console.error("Firebase 초기화 오류:",e);document.getElementById("connectionText").textContent="Firebase 설정 오류: "+e.message;}
+if(typeof Chess==="undefined"){
+document.getElementById("connectionText").textContent+=" · 체스 라이브러리를 불러오지 못했습니다.";
+throw Error("chess.js 라이브러리를 불러오지 못했습니다.");
 }
 const game=new Chess(),board=document.getElementById("board"),status=document.getElementById("status"),turn=document.getElementById("turn"),moves=document.getElementById("moves"),promotion=document.getElementById("promotion");
 const symbols={w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"},b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"}};
 let selected=null,targets=[],lastMove=null,pending=null,mode="single",difficulty=1,roomId=null,roomRef=null,roomListener=null,roomRole=null,roomData=null,countdownTimer=null,aiThinking=false,syncLock=false,leaving=false;
-function showScreen(id){document.querySelectorAll(".screen").forEach(x=>x.classList.remove("active"));document.getElementById(id).classList.add("active");}
 function resetSelection(){selected=null;targets=[];pending=null;promotion.classList.remove("show");}
 function startSingle(level){mode="single";difficulty=level;game.reset();lastMove=null;resetSelection();aiThinking=false;document.getElementById("playerInfo").textContent="싱글 플레이 · "+["","쉬움","보통","어려움"][level];showScreen("gameScreen");render();}
 function randomCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
 async function createRoom(){
-if(!firebaseReady||!playerId){
-document.getElementById("lobbyError").textContent="Firebase 연결이 완료되지 않았습니다. 설정과 인증 상태를 확인하세요.";
-return;
-}
+if(!firebaseReady||!playerId){document.getElementById("lobbyError").textContent="Firebase 연결이 완료되지 않았습니다. 설정과 인증 상태를 확인하세요.";return;}
 document.getElementById("lobbyError").textContent="방을 만들고 있습니다...";
 try{
 let code,ref,result;
 for(let i=0;i<8;i++){
-code=randomCode();
-ref=db.ref("chessRooms/"+code);
-result=await ref.transaction(x=>x===null?{host:playerId,guest:null,status:"waiting",startAt:null,pgn:"",lastMove:null}:undefined);
+code=randomCode();ref=db.ref("chessRooms/"+code);
+result=await ref.transaction(x=>x===null?{host:playerId,guest:null,status:"waiting",startAt:null,pgn:"",lastMove:null}:undefined,undefined,false);
 if(result.committed)break;
 }
 if(!result||!result.committed)throw Error("방을 만들지 못했습니다. 다시 시도하세요.");
 document.getElementById("lobbyError").textContent="";
+ref.onDisconnect().remove().catch(e=>console.error("호스트 자동 퇴장 등록 실패:",e));
 enterRoom(code,ref,"host");
-}catch(e){
-console.error("방 생성 오류:",e);
-document.getElementById("lobbyError").textContent="방 생성 실패: "+(e.code?e.code+" / ":"")+e.message;
-}
+}catch(e){console.error("방 생성 오류:",e);document.getElementById("lobbyError").textContent="방 생성 실패: "+(e.code?e.code+" / ":"")+e.message;}
 }
 async function joinRoom(){
-if(!firebaseReady||!playerId){
-document.getElementById("lobbyError").textContent="Firebase 인증이 완료되지 않았습니다.";
-return;
-}
+if(!firebaseReady||!playerId){document.getElementById("lobbyError").textContent="Firebase 인증이 완료되지 않았습니다.";return;}
 const code=document.getElementById("roomInput").value.trim().toUpperCase();
-if(!/^[A-Z0-9]{6}$/.test(code)){
-document.getElementById("lobbyError").textContent="올바른 초대 코드가 아닙니다.";
-return;
-}
+if(!/^[A-Z0-9]{6}$/.test(code)){document.getElementById("lobbyError").textContent="올바른 초대 코드가 아닙니다.";return;}
 const ref=db.ref("chessRooms/"+code);
 document.getElementById("lobbyError").textContent="방 정보를 확인하고 있습니다...";
 try{
 const initial=await ref.once("value");
 const initialData=initial.val();
 if(!initialData)throw Error("해당 방이 존재하지 않습니다.");
-if(initialData.host===playerId){
-enterRoom(code,ref,"host");
-return;
-}
-if(initialData.guest===playerId){
-enterRoom(code,ref,"guest");
-return;
-}
+if(initialData.host===playerId){enterRoom(code,ref,"host");return;}
+if(initialData.guest===playerId){enterRoom(code,ref,"guest");return;}
 if(initialData.guest!==null&&initialData.guest!==undefined)throw Error("이미 다른 플레이어가 참가한 방입니다.");
 if(initialData.status!=="waiting")throw Error("현재 참가할 수 없는 방입니다: "+initialData.status);
 document.getElementById("lobbyError").textContent="방 참가를 처리하고 있습니다...";
@@ -121,63 +95,34 @@ return {...data,guest:playerId,status:"countdown",startAt:Date.now()+5000,pgn:""
 if(!result.committed){
 const latest=result.snapshot.val();
 if(!latest)throw Error("방이 삭제되었습니다.");
-if(latest.host===playerId||latest.guest===playerId){
-enterRoom(code,ref,latest.host===playerId?"host":"guest");
-return;
-}
+if(latest.host===playerId||latest.guest===playerId){enterRoom(code,ref,latest.host===playerId?"host":"guest");return;}
 if(latest.guest!==null&&latest.guest!==undefined)throw Error("이미 다른 플레이어가 참가한 방입니다.");
-if(latest.status!=="waiting")throw Error("현재 참가할 수 없는 방 상태입니다: "+latest.status);
+if(latest.status!=="waiting")throw Error("참가할 수 없는 방 상태입니다: "+latest.status);
 throw Error("참가 트랜잭션이 중단되었습니다.");
 }
 const data=result.snapshot.val();
 if(!data||data.host!==playerId&&data.guest!==playerId)throw Error("참가자 등록 결과를 확인할 수 없습니다.");
 const role=data.host===playerId?"host":"guest";
-if(role==="guest"){
-ref.child("guest").onDisconnect().remove().catch(e=>console.error("자동 퇴장 등록 실패:",e));
-}
+if(role==="guest")ref.child("guest").onDisconnect().remove().catch(e=>console.error("자동 퇴장 등록 실패:",e));
+else ref.onDisconnect().remove().catch(e=>console.error("호스트 자동 퇴장 등록 실패:",e));
 enterRoom(code,ref,role);
-}catch(e){
-console.error("방 참가 오류:",e);
-document.getElementById("lobbyError").textContent="방 참가 실패: "+(e.code?e.code+" / ":"")+e.message;
-}
+}catch(e){console.error("방 참가 오류:",e);document.getElementById("lobbyError").textContent="방 참가 실패: "+(e.code?e.code+" / ":"")+e.message;}
 }
 function enterRoom(code,ref,role){
-roomId=code;
-roomRef=ref;
-roomRole=role;
-mode="multi";
-roomData=null;
-game.reset();
-lastMove=null;
-resetSelection();
+roomId=code;roomRef=ref;roomRole=role;mode="multi";roomData=null;game.reset();lastMove=null;resetSelection();
 document.getElementById("roomCode").textContent=code;
 document.getElementById("inviteLink").textContent=location.origin+location.pathname+"?room="+code;
 document.getElementById("waitingTitle").textContent=role==="host"?"방이 생성되었습니다":"방에 참가했습니다";
-showScreen("waitingScreen");
-listenRoom();
+showScreen("waitingScreen");listenRoom();
 }
 function listenRoom(){
 if(roomListener)roomRef.off("value",roomListener);
 roomListener=snapshot=>{
 const data=snapshot.val();
-if(!data){
-if(!leaving){
-clearRoomLocal();
-showScreen("menuScreen");
-alert("방이 종료되었습니다.");
-}
-return;
-}
-if(roomRole==="guest"&&data.guest!==playerId){
-clearRoomLocal();
-showScreen("menuScreen");
-alert("방 연결이 종료되었습니다.");
-return;
-}
+if(!data){if(!leaving){clearRoomLocal();showScreen("menuScreen");alert("방이 종료되었습니다.");}return;}
+if(roomRole==="guest"&&data.guest!==playerId){clearRoomLocal();showScreen("menuScreen");alert("방 연결이 종료되었습니다.");return;}
 roomData=data;
-if(roomRole==="host"&&!data.guest&&data.status!=="waiting"){
-roomRef.update({status:"waiting",startAt:null,pgn:"",lastMove:null}).catch(e=>console.error("방 상태 갱신 실패:",e));
-}
+if(roomRole==="host"&&!data.guest&&data.status!=="waiting")roomRef.update({status:"waiting",startAt:null,pgn:"",lastMove:null}).catch(e=>console.error("방 상태 갱신 실패:",e));
 if(!data.guest||data.status==="waiting"){
 clearInterval(countdownTimer);
 document.getElementById("waitingText").textContent="상대방을 기다리고 있습니다. (현재 1/2명)";
@@ -185,32 +130,19 @@ document.getElementById("countdown").textContent="";
 showScreen("waitingScreen");
 }else if(data.status==="countdown"){
 document.getElementById("waitingText").textContent="두 플레이어가 모였습니다. 곧 시작합니다! (2/2명)";
-showScreen("waitingScreen");
-runCountdown(data.startAt);
+showScreen("waitingScreen");runCountdown(data.startAt);
 }else if(data.status==="playing"){
 clearInterval(countdownTimer);
 if(!document.getElementById("gameScreen").classList.contains("active")){
-game.reset();
-if(data.pgn)game.load_pgn(data.pgn);
-lastMove=data.lastMove||null;
+game.reset();if(data.pgn)game.load_pgn(data.pgn);lastMove=data.lastMove||null;
 document.getElementById("playerInfo").textContent=roomRole==="host"?"멀티 플레이 · 백(White)":"멀티 플레이 · 흑(Black)";
 showScreen("gameScreen");
 }
-if(data.pgn&&game.pgn()!==data.pgn){
-syncLock=true;
-game.reset();
-game.load_pgn(data.pgn);
-lastMove=data.lastMove||null;
-resetSelection();
-syncLock=false;
-}
+if(data.pgn&&game.pgn()!==data.pgn){syncLock=true;game.reset();game.load_pgn(data.pgn);lastMove=data.lastMove||null;resetSelection();syncLock=false;}
 render();
 }
 };
-roomRef.on("value",roomListener,error=>{
-console.error("방 실시간 연결 오류:",error);
-document.getElementById("waitingText").textContent="방 연결 오류: "+error.message;
-});
+roomRef.on("value",roomListener,error=>{console.error("방 실시간 연결 오류:",error);document.getElementById("waitingText").textContent="방 연결 오류: "+error.message;});
 }
 function runCountdown(startAt){
 clearInterval(countdownTimer);
@@ -219,171 +151,70 @@ if(!roomData||roomData.status!=="countdown")return;
 const n=Math.max(0,Math.ceil((startAt-Date.now())/1000));
 document.getElementById("waitingText").textContent="두 플레이어가 모였습니다. 곧 시작합니다!";
 document.getElementById("countdown").textContent=n>0?n:"시작!";
-if(n===0){
-clearInterval(countdownTimer);
-if(roomRole==="host"){
-roomRef.transaction(d=>{
-if(d&&d.status==="countdown"&&d.guest)d.status="playing";
-return d;
-},(error,committed)=>{
-if(error)console.error("게임 시작 오류:",error);
-});
-}
-}
-};
-update();
-countdownTimer=setInterval(update,150);
+if(n===0){clearInterval(countdownTimer);if(roomRole==="host")roomRef.transaction(d=>{if(d&&d.status==="countdown"&&d.guest)d.status="playing";return d;},(error)=>{if(error)console.error("게임 시작 오류:",error);});}
+};update();countdownTimer=setInterval(update,150);
 }
 async function leaveRoom(){
 if(!roomRef)return;
-leaving=true;
-clearInterval(countdownTimer);
+leaving=true;clearInterval(countdownTimer);
 const ref=roomRef,role=roomRole;
 try{
-if(role==="host"){
-await ref.remove();
-}else{
-await ref.child("guest").onDisconnect().cancel();
-await ref.transaction(d=>{
-if(!d)return d;
-if(d.guest===playerId)return {...d,guest:null,status:"waiting",startAt:null,pgn:"",lastMove:null};
-return d;
-});
+if(role==="host"){await ref.onDisconnect().cancel();await ref.remove();}
+else{await ref.child("guest").onDisconnect().cancel();await ref.transaction(d=>{if(!d)return d;if(d.guest===playerId)return {...d,guest:null,status:"waiting",startAt:null,pgn:"",lastMove:null};return d;},undefined,false);}
+}catch(e){console.error("방 나가기 오류:",e);}
+clearRoomLocal();leaving=false;showScreen("menuScreen");
 }
-}catch(e){
-console.error("방 나가기 오류:",e);
-}
-clearRoomLocal();
-leaving=false;
-showScreen("menuScreen");
-}
-function clearRoomLocal(){
-clearInterval(countdownTimer);
-if(roomRef&&roomListener)roomRef.off("value",roomListener);
-roomRef=null;
-roomListener=null;
-roomId=null;
-roomRole=null;
-roomData=null;
-game.reset();
-lastMove=null;
-resetSelection();
-}
+function clearRoomLocal(){clearInterval(countdownTimer);if(roomRef&&roomListener)roomRef.off("value",roomListener);roomRef=null;roomListener=null;roomId=null;roomRole=null;roomData=null;game.reset();lastMove=null;resetSelection();}
 function copyInvite(){
+if(!roomId)return;
 const link=location.origin+location.pathname+"?room="+roomId;
 if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(link).then(()=>alert("초대 링크를 복사했습니다.")).catch(()=>prompt("초대 링크를 복사하세요.",link));
 else prompt("초대 링크를 복사하세요.",link);
 }
 function exitGame(){if(mode==="multi")leaveRoom();else showScreen("menuScreen");}
-function canMove(){
-if(game.game_over()||aiThinking)return false;
-if(mode==="multi")return !!roomData&&roomData.status==="playing"&&((roomRole==="host"&&game.turn()==="w")||(roomRole==="guest"&&game.turn()==="b"));
-return game.turn()==="w";
-}
+function canMove(){if(game.game_over()||aiThinking)return false;if(mode==="multi")return !!roomData&&roomData.status==="playing"&&((roomRole==="host"&&game.turn()==="w")||(roomRole==="guest"&&game.turn()==="b"));return game.turn()==="w";}
 function render(){
-board.innerHTML="";
-const position=game.board();
+board.innerHTML="";const position=game.board();
 for(let r=0;r<8;r++)for(let c=0;c<8;c++){
 const name="abcdefgh"[c]+(8-r),piece=position[r][c],square=document.createElement("button");
-square.className="square "+((r+c)%2?"dark":"light");
+square.type="button";square.className="square "+((r+c)%2?"dark":"light");
 if(selected===name)square.classList.add("selected");
 if(lastMove&&(lastMove.from===name||lastMove.to===name))square.classList.add("last");
-const target=targets.find(m=>m.to===name);
-if(target)square.classList.add(piece?"capture":"target");
-if(piece){
-const span=document.createElement("span");
-span.textContent=symbols[piece.color][piece.type];
-span.className=piece.color==="w"?"white-piece":"black-piece";
-square.appendChild(span);
-}
-if(c===0){
-const x=document.createElement("span");
-x.className="coordinates";
-x.textContent=8-r;
-square.appendChild(x);
-}
-if(r===7){
-const x=document.createElement("span");
-x.className="coordinates file";
-x.textContent="abcdefgh"[c];
-square.appendChild(x);
-}
-square.onclick=()=>clickSquare(name);
-board.appendChild(square);
+const target=targets.find(m=>m.to===name);if(target)square.classList.add(piece?"capture":"target");
+if(piece){const span=document.createElement("span");span.textContent=symbols[piece.color][piece.type];span.className=piece.color==="w"?"white-piece":"black-piece";square.appendChild(span);}
+if(c===0){const x=document.createElement("span");x.className="coordinates";x.textContent=8-r;square.appendChild(x);}
+if(r===7){const x=document.createElement("span");x.className="coordinates file";x.textContent="abcdefgh"[c];square.appendChild(x);}
+square.addEventListener("click",()=>clickSquare(name));board.appendChild(square);
 }
 updateInfo();
 }
 function clickSquare(name){
 if(pending||!canMove())return;
 const piece=game.get(name);
-if(selected){
-const move=targets.find(m=>m.to===name);
-if(move){
-if(move.flags.includes("p")){
-pending={from:selected,to:name};
-showPromotion();
-return;
-}
-makeMove({from:selected,to:name});
-return;
-}
-}
-if(piece&&piece.color===game.turn()){
-selected=name;
-targets=game.moves({square:name,verbose:true});
-}else{
-selected=null;
-targets=[];
-}
+if(selected){const move=targets.find(m=>m.to===name);if(move){if(move.flags.includes("p")){pending={from:selected,to:name};showPromotion();return;}makeMove({from:selected,to:name});return;}}
+if(piece&&piece.color===game.turn()){selected=name;targets=game.moves({square:name,verbose:true});}else{selected=null;targets=[];}
 render();
 }
 function makeMove(move){
 try{
-const result=game.move(move);
-if(!result)return;
-lastMove={from:result.from,to:result.to};
-resetSelection();
-render();
+const result=game.move(move);if(!result)return;lastMove={from:result.from,to:result.to};resetSelection();render();
 if(mode==="multi"){
-if(!syncLock&&roomRef){
-roomRef.transaction(d=>{
-if(!d||d.status!=="playing")return;
-d.pgn=game.pgn();
-d.lastMove=lastMove;
-return d;
-},(error,committed)=>{
-if(error)console.error("수 이동 동기화 오류:",error);
-});
-}
-}else if(!game.game_over()&&game.turn()==="b"){
-aiThinking=true;
-status.textContent="컴퓨터가 생각하고 있습니다...";
-setTimeout(makeAIMove,200);
-}
-}catch(e){
-console.error(e);
-}
+if(!syncLock&&roomRef)roomRef.transaction(d=>{if(!d||d.status!=="playing")return;d.pgn=game.pgn();d.lastMove=lastMove;return d;},error=>{if(error)console.error("수 이동 동기화 오류:",error);});
+}else if(!game.game_over()&&game.turn()==="b"){aiThinking=true;status.textContent="컴퓨터가 생각하고 있습니다...";setTimeout(makeAIMove,200);}
+}catch(e){console.error(e);}
 }
 function showPromotion(){
-const color=game.turn(),container=document.getElementById("promotionPieces");
-container.innerHTML="";
-["q","r","b","n"].forEach(type=>{
-const b=document.createElement("button");
-b.textContent=symbols[color][type];
-b.onclick=()=>makeMove({...pending,promotion:type});
-container.appendChild(b);
-});
+const color=game.turn(),container=document.getElementById("promotionPieces");container.innerHTML="";
+["q","r","b","n"].forEach(type=>{const b=document.createElement("button");b.type="button";b.textContent=symbols[color][type];b.addEventListener("click",()=>makeMove({...pending,promotion:type}));container.appendChild(b);});
 promotion.classList.add("show");
 }
 const values={p:100,n:320,b:330,r:500,q:900,k:20000};
 function evaluate(){
 if(game.in_checkmate())return game.turn()==="w"?100000:-100000;
 if(game.game_over())return 0;
-let score=0;
-const b=game.board();
+let score=0;const b=game.board();
 for(let r=0;r<8;r++)for(let c=0;c<8;c++){
-const p=b[r][c];
-if(!p)continue;
+const p=b[r][c];if(!p)continue;
 const center=3.5-(Math.abs(3.5-r)+Math.abs(3.5-c))/2;
 const pos=p.type==="p"?(p.color==="b"?r:7-r)*5:p.type==="n"||p.type==="b"?center*8:0;
 score+=(p.color==="b"?1:-1)*(values[p.type]+pos);
@@ -392,44 +223,16 @@ return score;
 }
 function search(depth,alpha,beta){
 if(depth===0||game.game_over())return evaluate();
-const max=game.turn()==="b";
-let best=max?-Infinity:Infinity;
+const max=game.turn()==="b";let best=max?-Infinity:Infinity;
 const list=game.moves({verbose:true}).sort((a,b)=>(b.captured?values[b.captured]:0)-(a.captured?values[a.captured]:0));
-for(const m of list){
-game.move({from:m.from,to:m.to,promotion:m.promotion});
-const score=search(depth-1,alpha,beta);
-game.undo();
-if(max){
-best=Math.max(best,score);
-alpha=Math.max(alpha,best);
-}else{
-best=Math.min(best,score);
-beta=Math.min(beta,best);
-}
-if(beta<=alpha)break;
-}
+for(const m of list){game.move({from:m.from,to:m.to,promotion:m.promotion});const score=search(depth-1,alpha,beta);game.undo();if(max){best=Math.max(best,score);alpha=Math.max(alpha,best);}else{best=Math.min(best,score);beta=Math.min(beta,best);}if(beta<=alpha)break;}
 return best;
 }
 function makeAIMove(){
-if(game.game_over()||game.turn()!=="b"){
-aiThinking=false;
-render();
-return;
-}
-const list=game.moves({verbose:true});
-let best=-Infinity,choices=[];
-for(const m of list){
-game.move({from:m.from,to:m.to,promotion:m.promotion});
-const score=search(difficulty-1,-Infinity,Infinity);
-game.undo();
-if(score>best){
-best=score;
-choices=[m];
-}else if(score===best)choices.push(m);
-}
-aiThinking=false;
-const m=choices[Math.floor(Math.random()*choices.length)];
-if(m)makeMove({from:m.from,to:m.to,promotion:m.promotion});
+if(game.game_over()||game.turn()!=="b"){aiThinking=false;render();return;}
+const list=game.moves({verbose:true});let best=-Infinity,choices=[];
+for(const m of list){game.move({from:m.from,to:m.to,promotion:m.promotion});const score=search(difficulty-1,-Infinity,Infinity);game.undo();if(score>best){best=score;choices=[m];}else if(score===best)choices.push(m);}
+aiThinking=false;const m=choices[Math.floor(Math.random()*choices.length)];if(m)makeMove({from:m.from,to:m.to,promotion:m.promotion});
 }
 function updateInfo(){
 let message;
@@ -438,52 +241,27 @@ else if(game.in_stalemate())message="무승부 · 스테일메이트";
 else if(game.in_threefold_repetition())message="무승부 · 3회 반복";
 else if(game.insufficient_material())message="무승부 · 기물 부족";
 else if(game.in_draw())message="무승부";
-else{
-message=(game.turn()==="w"?"백":"흑")+" 차례";
-if(game.in_check())message+=" · 체크!";
-if(!canMove()&&!game.game_over())message+=" · "+(mode==="single"?"컴퓨터":"상대방")+" 대기 중";
-}
-status.textContent=message;
-turn.textContent=game.turn()==="w"?"⚪ White":"⚫ Black";
-moves.innerHTML="";
+else{message=(game.turn()==="w"?"백":"흑")+" 차례";if(game.in_check())message+=" · 체크!";if(!canMove()&&!game.game_over())message+=" · "+(mode==="single"?"컴퓨터":"상대방")+" 대기 중";}
+status.textContent=message;turn.textContent=game.turn()==="w"?"⚪ White":"⚫ Black";moves.innerHTML="";
 const list=game.history();
-for(let i=0;i<list.length;i+=2){
-const row=document.createElement("div");
-row.className="move-row";
-const n=document.createElement("span");
-n.className="move-number";
-n.textContent=Math.floor(i/2)+1+".";
-const w=document.createElement("span");
-w.textContent=list[i]||"";
-const b=document.createElement("span");
-b.textContent=list[i+1]||"";
-row.append(n,w,b);
-moves.appendChild(row);
+for(let i=0;i<list.length;i+=2){const row=document.createElement("div");row.className="move-row";const n=document.createElement("span");n.className="move-number";n.textContent=Math.floor(i/2)+1+".";const w=document.createElement("span");w.textContent=list[i]||"";const b=document.createElement("span");b.textContent=list[i+1]||"";row.append(n,w,b);moves.appendChild(row);}
+moves.scrollTop=moves.scrollHeight;document.getElementById("undo").disabled=mode==="multi"||game.history().length===0;document.getElementById("restart").disabled=mode==="multi";
 }
-moves.scrollTop=moves.scrollHeight;
-document.getElementById("undo").disabled=mode==="multi"||game.history().length===0;
-document.getElementById("restart").disabled=mode==="multi";
-}
-document.getElementById("undo").onclick=()=>{
+document.querySelectorAll("[data-level]").forEach(button=>button.addEventListener("click",()=>startSingle(Number(button.dataset.level))));
+document.getElementById("difficultyBackButton").addEventListener("click",()=>showScreen("menuScreen"));
+document.getElementById("lobbyBackButton").addEventListener("click",()=>showScreen("menuScreen"));
+document.getElementById("createRoomButton").addEventListener("click",createRoom);
+document.getElementById("joinRoomButton").addEventListener("click",joinRoom);
+document.getElementById("copyInviteButton").addEventListener("click",copyInvite);
+document.getElementById("leaveRoomButton").addEventListener("click",leaveRoom);
+document.getElementById("exitGameButton").addEventListener("click",exitGame);
+document.getElementById("undo").addEventListener("click",()=>{
 if(mode==="multi"||aiThinking||!game.history().length)return;
-game.undo();
-if(game.turn()==="b"&&game.history().length)game.undo();
-const h=game.history({verbose:true});
-lastMove=h.length?{from:h[h.length-1].from,to:h[h.length-1].to}:null;
-resetSelection();
-render();
-};
-document.getElementById("restart").onclick=()=>{
-if(mode==="multi")return;
-game.reset();
-lastMove=null;
-aiThinking=false;
-resetSelection();
-render();
-};
-document.getElementById("roomInput").addEventListener("keydown",e=>{
-if(e.key==="Enter")joinRoom();
+game.undo();if(game.turn()==="b"&&game.history().length)game.undo();
+const h=game.history({verbose:true});lastMove=h.length?{from:h[h.length-1].from,to:h[h.length-1].to}:null;resetSelection();render();
 });
+document.getElementById("restart").addEventListener("click",()=>{if(mode==="multi")return;game.reset();lastMove=null;aiThinking=false;resetSelection();render();});
+document.getElementById("roomInput").addEventListener("keydown",e=>{if(e.key==="Enter")joinRoom();});
 </script>
 </body>
 </html>
