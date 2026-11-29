@@ -1,0 +1,76 @@
+{
+  "rules": {
+    "chessRooms": {
+      "$room": {
+        ".read": "auth != null && !root.child('userBans').child(auth.uid).exists()",
+        ".write": "auth != null && !root.child('userBans').child(auth.uid).exists()"
+      }
+    },
+    "rankedProfiles": {
+      ".read": "auth != null && !root.child('userBans').child(auth.uid).exists()",
+      ".write": false,
+      ".indexOn": [
+        "rating",
+        "username"
+      ]
+    },
+    "rankedPrivateProfiles": {
+      ".read": false,
+      ".write": false
+    },
+    "rankedUsernames": {
+      ".read": false,
+      ".write": false
+    },
+    "rankedQueue": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && !root.child('userBans').child(auth.uid).exists()",
+        ".write": false
+      }
+    },
+    "rankedMatches": {
+      "$matchId": {
+        ".read": "auth != null && !root.child('userBans').child(auth.uid).exists() && (data.child('whiteUid').val() === auth.uid || data.child('blackUid').val() === auth.uid)",
+        ".write": false
+      }
+    },
+    "announcements": {
+      ".read": "auth != null && !root.child('userBans').child(auth.uid).exists()",
+      ".write": false,
+      ".indexOn": [
+        "createdAt"
+      ]
+    },
+    "userWarnings": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && !root.child('userBans').child(auth.uid).exists()",
+        ".write": false,
+        ".indexOn": [
+          "createdAt"
+        ]
+      }
+    },
+    "userBans": {
+      ".read": false,
+      ".write": false
+    },
+    "userReports": {
+      ".read": false,
+      ".write": false,
+      ".indexOn": [
+        "createdAt"
+      ]
+    },
+    "reportCooldowns": {
+      ".read": false,
+      ".write": false
+    },
+    "adminAuditLog": {
+      ".read": "auth != null && auth.token.admin === true && !root.child('userBans').child(auth.uid).exists()",
+      ".write": false,
+      ".indexOn": [
+        "createdAt"
+      ]
+    }
+  }
+}
