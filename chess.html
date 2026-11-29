@@ -8,15 +8,22 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#181a20;color:#eee;font-family:Arial,sans-serif;min-height:100vh}button,input{font:inherit}button{cursor:pointer}.screen{min-height:100vh;display:none;align-items:center;justify-content:center;padding:20px}.screen.active{display:flex}.menu{width:100%;max-width:430px;background:#242730;padding:28px;border-radius:16px;text-align:center}.logo{font-size:44px}h1{font-size:30px;margin:8px 0}h2{font-size:21px;margin:12px 0}p{color:#aaa;line-height:1.5}.btn{width:100%;padding:14px;margin-top:10px;border:0;border-radius:9px;background:#353b49;color:white;font-size:16px}.btn.primary{background:#769656}.btn:disabled{opacity:.4;cursor:default}.input{width:100%;padding:14px;border:1px solid #505563;border-radius:9px;background:#181a20;color:white;text-align:center;font-size:16px;margin-top:12px}.small{font-size:13px;color:#999}.room-link{font-size:13px;overflow-wrap:anywhere;background:#181a20;padding:12px;border-radius:8px;margin-top:12px;color:#b9d99b}.screen#gameScreen{align-items:flex-start}.game-layout{width:100%;max-width:950px;display:grid;grid-template-columns:minmax(0,600px) minmax(200px,1fr);gap:20px;align-items:start}.game-main{width:100%}.game-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.game-header h1{font-size:24px}.status{background:#282d37;padding:13px;border-radius:9px;margin-bottom:12px}.board{width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);overflow:hidden;border-radius:5px;box-shadow:0 5px 25px #0006;touch-action:manipulation}.square{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:1;border:0;padding:0;font-family:"Segoe UI Symbol","DejaVu Sans",serif;font-size:clamp(25px,8vw,66px);line-height:1}.light{background:#eeeed2}.dark{background:#769656}.square.selected{background:#f6f669!important}.square.last{background:#cdd16a}.square.target:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#263d2b88}.square.capture:after{content:"";position:absolute;width:85%;height:85%;border:5px solid #263d2b88;border-radius:50%}.white-piece{color:#fffdf3;text-shadow:1px 2px 2px #222,-1px -1px 1px #222}.black-piece{color:#171717;text-shadow:0 1px 1px #fff8}.coordinates{position:absolute;font-size:11px;font-family:Arial,sans-serif;font-weight:bold;top:3px;left:4px;pointer-events:none;color:#444}.coordinates.file{top:auto;left:auto;bottom:3px;right:4px}.panel{background:#242730;border-radius:12px;padding:16px}.panel h2{font-size:17px;margin:0 0 13px}.moves{height:280px;overflow-y:auto;font-size:14px}.move-row{display:grid;grid-template-columns:35px 1fr 1fr;padding:9px;border-bottom:1px solid #ffffff12}.move-row:nth-child(odd){background:#ffffff08}.controls{display:flex;gap:8px;margin-top:12px}.controls .btn{padding:12px 5px;margin:0;font-size:14px}.promotion{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:10}.promotion.show{display:flex}.promotion-box{background:#292d37;padding:22px;border-radius:12px;text-align:center}.promotion-pieces{display:flex;gap:8px;margin-top:15px}.promotion-pieces button{font-size:40px;width:60px;height:60px;background:#444958;border:0;border-radius:8px;color:white}#countdown{font-size:52px;color:#a8d47e;font-weight:bold;margin:15px}.room-code{font-size:28px;letter-spacing:3px;color:#a8d47e;margin:15px 0;overflow-wrap:anywhere}@media(max-width:650px){.screen{padding:12px;align-items:flex-start}#menuScreen,#difficultyScreen,#lobbyScreen,#waitingScreen{align-items:center}.game-layout{display:flex;flex-direction:column;gap:13px}.game-main{width:100%}.game-header h1{font-size:21px}.square{font-size:clamp(25px,10vw,53px)}.panel{width:100%}.moves{height:130px}}
+
+.account-meta{font-size:13px;color:#b9d99b;margin:12px 0;overflow-wrap:anywhere}.form-label{display:block;text-align:left;font-size:13px;color:#bbb;margin:13px 0 5px}.form-input{width:100%;padding:13px;border:1px solid #505563;border-radius:9px;background:#181a20;color:#fff;font-size:15px}.rank-list{margin-top:14px;text-align:left}.rank-item{display:grid;grid-template-columns:34px 1fr auto;gap:8px;padding:11px;border-bottom:1px solid #ffffff16;font-size:14px}.rank-item:first-child{border-top:1px solid #ffffff16}.rank-value{color:#b9d99b;font-weight:bold}.rank-stat{font-size:12px;color:#999}.auth-note{min-height:22px;color:#f0bd75;font-size:13px;margin-top:12px;overflow-wrap:anywhere}.profile-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:15px 0}.profile-stat{background:#181a20;padding:12px 5px;border-radius:8px}.profile-stat strong{display:block;font-size:20px;color:#b9d99b}.profile-stat span{font-size:12px;color:#aaa}.rank-status{font-size:14px;color:#b9d99b;margin:16px 0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
-<div class="screen active" id="menuScreen"><div class="menu"><div class="logo">♟</div><h1>CHESS</h1><p>친구와 함께 체스를 즐겨보세요.</p><button type="button" class="btn primary" id="singleMenuButton">싱글 플레이</button><button type="button" class="btn" id="multiMenuButton">멀티 플레이</button><p class="small" id="connectionText">서버 연결 확인 중...</p></div></div>
+<div class="screen active" id="menuScreen"><div class="menu"><div class="logo">♟</div><h1>CHESS</h1><p>친구와 함께 체스를 즐겨보세요.</p><div class="account-meta" id="menuAccountText">로그인이 필요합니다.</div><button type="button" class="btn" id="accountMenuButton">계정 로그인 / 회원가입</button><button type="button" class="btn primary" id="rankedMenuButton">랭크전</button><button type="button" class="btn" id="leaderboardMenuButton">랭킹 보기</button><button type="button" class="btn" id="singleMenuButton">싱글 플레이</button><button type="button" class="btn" id="multiMenuButton">친구와 대전</button><button type="button" class="btn" id="signOutMenuButton" style="display:none">로그아웃</button><p class="small" id="connectionText">서버 연결 확인 중...</p></div></div>
+<div class="screen" id="accountScreen"><div class="menu"><h1>계정</h1><p>이메일 계정으로 로그인하거나 새 계정을 만드세요.</p><label class="form-label" for="accountUsername">닉네임 (회원가입 시 입력)</label><input class="form-input" id="accountUsername" maxlength="16" placeholder="3~16자 닉네임"><label class="form-label" for="accountEmail">이메일</label><input class="form-input" id="accountEmail" type="email" autocomplete="email" placeholder="이메일 주소"><label class="form-label" for="accountPassword">비밀번호</label><input class="form-input" id="accountPassword" type="password" autocomplete="current-password" placeholder="6자 이상"><button type="button" class="btn primary" id="registerAccountButton">회원가입</button><button type="button" class="btn" id="loginAccountButton">로그인</button><button type="button" class="btn" id="saveUsernameButton" style="display:none">닉네임 등록</button><button type="button" class="btn" id="accountBackButton">뒤로</button><p class="auth-note" id="accountMessage"></p></div></div>
+<div class="screen" id="rankedScreen"><div class="menu"><h1>랭크전</h1><p id="rankedProfileName">계정 정보를 불러오는 중...</p><div class="profile-stats"><div class="profile-stat"><strong id="rankedRating">1000</strong><span>레이팅</span></div><div class="profile-stat"><strong id="rankedRecord">0-0-0</strong><span>승-무-패</span></div><div class="profile-stat"><strong id="rankedGames">0</strong><span>경기</span></div></div><button type="button" class="btn primary" id="startRankedButton">랭크 매칭 시작</button><button type="button" class="btn" id="rankedLeaderboardButton">랭킹 보기</button><button type="button" class="btn" id="rankedBackButton">뒤로</button></div></div>
+<div class="screen" id="rankQueueScreen"><div class="menu"><h1>상대 찾는 중</h1><p>비슷한 레이팅의 상대를 찾고 있습니다.</p><div class="rank-status" id="rankQueueStatus">대기열에 참가하고 있습니다...</div><button type="button" class="btn" id="cancelRankQueueButton">매칭 취소</button></div></div>
+<div class="screen" id="leaderboardScreen"><div class="menu"><h1>랭킹</h1><p>레이팅 상위 플레이어</p><div class="rank-list" id="leaderboardList">불러오는 중...</div><button type="button" class="btn" id="leaderboardBackButton">뒤로</button></div></div>
 <div class="screen" id="difficultyScreen"><div class="menu"><h1>난이도 선택</h1><p>컴퓨터의 난이도를 선택하세요.</p><button type="button" class="btn primary" data-level="1">쉬움</button><button type="button" class="btn primary" data-level="2">보통</button><button type="button" class="btn primary" data-level="3">어려움</button><button type="button" class="btn" id="difficultyBackButton">뒤로</button></div></div>
-<div class="screen" id="lobbyScreen"><div class="menu"><h1>멀티 플레이</h1><p>새로운 방을 만들거나 친구의 방에 참가하세요.</p><button type="button" class="btn primary" id="createRoomButton">새 방 만들기</button><input class="input" id="roomInput" maxlength="8" placeholder="방 코드"><button type="button" class="btn" id="joinRoomButton">방 참가</button><button type="button" class="btn primary" id="randomMatchButton">랜덤 매치</button><button type="button" class="btn" id="lobbyBackButton">뒤로</button><p class="small" id="lobbyError"></p></div></div>
-<div class="screen" id="waitingScreen"><div class="menu"><h1 id="waitingTitle">대기실</h1><p>친구에게 아래 초대 링크를 보내세요.</p><div class="room-code" id="roomCode"></div><div class="room-link" id="inviteLink"></div><button type="button" class="btn primary" id="copyInviteButton">초대 링크 복사</button><p id="waitingText">상대방을 기다리고 있습니다.</p><div id="countdown"></div><button type="button" class="btn" id="cancelRandomMatchButton" style="display:none">매칭 취소</button><button type="button" class="btn" id="leaveRoomButton">방 나가기</button></div></div>
+<div class="screen" id="lobbyScreen"><div class="menu"><h1>멀티 플레이</h1><p>새로운 방을 만들거나 친구의 방에 참가하세요.</p><button type="button" class="btn primary" id="createRoomButton">새 방 만들기</button><input class="input" id="roomInput" maxlength="8" placeholder="방 코드"><button type="button" class="btn" id="joinRoomButton">방 참가</button><button type="button" class="btn" id="lobbyBackButton">뒤로</button><p class="small" id="lobbyError"></p></div></div>
+<div class="screen" id="waitingScreen"><div class="menu"><h1 id="waitingTitle">대기실</h1><p>친구에게 아래 초대 링크를 보내세요.</p><div class="room-code" id="roomCode"></div><div class="room-link" id="inviteLink"></div><button type="button" class="btn primary" id="copyInviteButton">초대 링크 복사</button><p id="waitingText">상대방을 기다리고 있습니다.</p><div id="countdown"></div><button type="button" class="btn" id="leaveRoomButton">방 나가기</button></div></div>
 <div class="screen" id="gameScreen"><div class="game-layout"><div class="game-main"><div class="game-header"><h1>♟ Chess</h1><span id="turn">White</span></div><div class="status" id="status">White to move</div><div class="board" id="board"></div><div class="controls"><button type="button" class="btn" id="undo">↶ 무르기</button><button type="button" class="btn primary" id="restart">⟳ 재시작</button><button type="button" class="btn" id="exitGameButton">나가기</button></div></div><div class="panel"><h2>이동 기록</h2><div class="moves" id="moves"></div><p id="playerInfo" class="small"></p></div></div></div>
 <div class="promotion" id="promotion"><div class="promotion-box"><h2>승격할 기물을 선택하세요</h2><div class="promotion-pieces" id="promotionPieces"></div></div></div>
 <script>
@@ -34,24 +41,161 @@ const firebaseConfig = {
   messagingSenderId: "245801999526",
   appId: "1:245801999526:web:479619ef5428685822e867"
 };
-let db,uid,playerId,firebaseReady=false;
-function generatePlayerId(){return "p_"+(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+"_"+Math.random().toString(36).slice(2)+"_"+Math.random().toString(36).slice(2));}
+let db,uid,playerId,firebaseReady=false,auth,cloud,currentProfile=null;
+let rankedQueueRef=null,rankedQueueListener=null,rankedMatchId=null,rankedMatchRef=null,rankedMatchListener=null,rankedMatchData=null,rankedMovePending=false,rankedColor=null;
 try{
 if(typeof firebase==="undefined")throw Error("Firebase 라이브러리를 불러오지 못했습니다.");
 firebase.initializeApp(firebaseConfig);
 db=firebase.database();
-firebase.auth().signInAnonymously().then(x=>{
-uid=x.user.uid;
-playerId=generatePlayerId();
-firebaseReady=true;
-document.getElementById("connectionText").textContent="온라인 서비스 연결 완료";
+auth=firebase.auth();
+cloud=firebase.functions("us-central1");
+auth.onAuthStateChanged(async user=>{
+uid=user?user.uid:null;
+playerId=uid;
+firebaseReady=!!user;
+if(!user){currentProfile=null;document.getElementById("menuAccountText").textContent="로그인이 필요합니다.";document.getElementById("signOutMenuButton").style.display="none";document.getElementById("connectionText").textContent="계정 로그인 후 온라인 기능을 사용할 수 있습니다.";return;}
+document.getElementById("connectionText").textContent="계정 서버 연결 완료";
+document.getElementById("signOutMenuButton").style.display="block";
+await refreshRankedProfile();
 const code=new URLSearchParams(location.search).get("room");
 if(code){document.getElementById("roomInput").value=code.toUpperCase();showScreen("lobbyScreen");joinRoom();}
-}).catch(e=>{
-console.error("Firebase 인증 오류:",e);
-document.getElementById("connectionText").textContent="Firebase 인증 오류: "+e.code+" / "+e.message;
 });
 }catch(e){console.error("Firebase 초기화 오류:",e);document.getElementById("connectionText").textContent="Firebase 설정 오류: "+e.message;}
+async function refreshRankedProfile(){
+if(!uid||!db)return null;
+try{
+const snap=await db.ref("rankedProfiles/"+uid).once("value");
+currentProfile=snap.val();
+if(currentProfile){
+document.getElementById("menuAccountText").textContent=currentProfile.username+" · "+currentProfile.rating+"점";
+document.getElementById("rankedProfileName").textContent=currentProfile.username;
+document.getElementById("rankedRating").textContent=currentProfile.rating;
+document.getElementById("rankedRecord").textContent=(currentProfile.wins||0)+"-"+(currentProfile.draws||0)+"-"+(currentProfile.losses||0);
+document.getElementById("rankedGames").textContent=currentProfile.games||0;
+document.getElementById("saveUsernameButton").style.display="none";
+}else{
+document.getElementById("menuAccountText").textContent="닉네임 등록이 필요합니다.";
+document.getElementById("saveUsernameButton").style.display="block";
+}
+return currentProfile;
+}catch(e){console.error("프로필 읽기 오류:",e);document.getElementById("accountMessage").textContent="프로필을 읽지 못했습니다: "+e.message;return null;}
+}
+async function registerRankedProfile(){
+const username=document.getElementById("accountUsername").value.trim();
+if(!auth.currentUser){document.getElementById("accountMessage").textContent="먼저 회원가입 또는 로그인을 해 주세요.";return;}
+if(!username){document.getElementById("accountMessage").textContent="사용할 닉네임을 입력하세요.";return;}
+try{
+document.getElementById("accountMessage").textContent="닉네임을 등록하고 있습니다...";
+await cloud.httpsCallable("registerRankedProfile")({username});
+await refreshRankedProfile();
+document.getElementById("accountMessage").textContent="계정 설정이 완료되었습니다.";
+showScreen("menuScreen");
+}catch(e){console.error("닉네임 등록 오류:",e);document.getElementById("accountMessage").textContent="닉네임 등록 실패: "+(e.message||e);}
+}
+async function registerAccount(){
+const email=document.getElementById("accountEmail").value.trim();
+const password=document.getElementById("accountPassword").value;
+try{
+if(!auth.currentUser){if(!email||!password)throw Error("이메일과 비밀번호를 입력하세요.");await auth.createUserWithEmailAndPassword(email,password);}
+await registerRankedProfile();
+}catch(e){console.error("회원가입 오류:",e);document.getElementById("accountMessage").textContent="회원가입 실패: "+(e.message||e);}
+}
+async function loginAccount(){
+const email=document.getElementById("accountEmail").value.trim();
+const password=document.getElementById("accountPassword").value;
+try{
+if(!email||!password)throw Error("이메일과 비밀번호를 입력하세요.");
+document.getElementById("accountMessage").textContent="로그인 중...";
+await auth.signInWithEmailAndPassword(email,password);
+await refreshRankedProfile();
+if(!currentProfile){document.getElementById("accountMessage").textContent="로그인됐습니다. 닉네임을 등록해 주세요.";document.getElementById("saveUsernameButton").style.display="block";return;}
+document.getElementById("accountMessage").textContent="로그인되었습니다.";
+showScreen("menuScreen");
+}catch(e){console.error("로그인 오류:",e);document.getElementById("accountMessage").textContent="로그인 실패: "+(e.message||e);}
+}
+async function signOutAccount(){
+if(rankedQueueRef)await cancelRankedQueue(false);
+if(rankedMatchData&&rankedMatchData.status==="playing"){
+const leave=confirm("진행 중인 랭크전에서 로그아웃하면 기권 처리됩니다. 계속할까요?");
+if(!leave)return;
+try{await cloud.httpsCallable("resignRankedMatch")({matchId:rankedMatchId});}catch(e){console.error(e);}
+}
+await auth.signOut();showScreen("menuScreen");
+}
+async function openRankedScreen(){
+if(!auth||!auth.currentUser){showScreen("accountScreen");document.getElementById("accountMessage").textContent="랭크전을 이용하려면 로그인해야 합니다.";return;}
+const profile=await refreshRankedProfile();
+if(!profile){showScreen("accountScreen");document.getElementById("accountMessage").textContent="랭크전을 시작하기 전에 닉네임을 등록해 주세요.";document.getElementById("saveUsernameButton").style.display="block";return;}
+showScreen("rankedScreen");
+}
+async function openLeaderboard(backToRanked=false){
+if(!auth||!auth.currentUser){showScreen("accountScreen");document.getElementById("accountMessage").textContent="랭킹을 보려면 로그인해야 합니다.";return;}
+showScreen("leaderboardScreen");
+const box=document.getElementById("leaderboardList");box.textContent="불러오는 중...";
+try{
+const snap=await db.ref("rankedProfiles").orderByChild("rating").limitToLast(30).once("value");
+const rows=[];snap.forEach(child=>rows.push({uid:child.key,...child.val()}));rows.sort((a,b)=>(b.rating||0)-(a.rating||0));
+box.innerHTML="";
+if(!rows.length){box.textContent="아직 등록된 플레이어가 없습니다.";return;}
+rows.forEach((p,i)=>{const row=document.createElement("div");row.className="rank-item";const place=document.createElement("strong");place.textContent=(i+1)+"위";const name=document.createElement("span");name.textContent=p.username||"플레이어";const right=document.createElement("span");right.className="rank-value";right.textContent=(p.rating||1000)+"점";const stat=document.createElement("div");stat.className="rank-stat";stat.textContent="경기 "+(p.games||0)+" · 승 "+(p.wins||0)+" · 무 "+(p.draws||0)+" · 패 "+(p.losses||0);name.appendChild(stat);row.append(place,name,right);box.appendChild(row);});
+}catch(e){console.error("랭킹 불러오기 오류:",e);box.textContent="랭킹을 불러오지 못했습니다: "+e.message;}
+}
+async function startRankedQueue(){
+if(!currentProfile||!uid){document.getElementById("accountMessage").textContent="로그인과 닉네임 등록이 필요합니다.";showScreen("accountScreen");return;}
+document.getElementById("rankQueueStatus").textContent="대기열에 참가하고 있습니다...";showScreen("rankQueueScreen");
+try{
+const result=await cloud.httpsCallable("joinRankedQueue")({});
+if(result.data&&result.data.matchId){await openRankedMatch(result.data.matchId);return;}
+if(rankedQueueRef&&rankedQueueListener)rankedQueueRef.off("value",rankedQueueListener);
+rankedQueueRef=db.ref("rankedQueue/"+uid);
+rankedQueueListener=snapshot=>{const ticket=snapshot.val();if(ticket&&ticket.status==="matched"&&ticket.matchId)openRankedMatch(ticket.matchId);else document.getElementById("rankQueueStatus").textContent="레이팅 "+(currentProfile.rating||1000)+"점 부근의 상대를 찾는 중...";};
+rankedQueueRef.on("value",rankedQueueListener,error=>{console.error("랭크 대기열 오류:",error);document.getElementById("rankQueueStatus").textContent="대기열 오류: "+error.message;});
+}catch(e){console.error("랭크 매칭 시작 오류:",e);document.getElementById("rankQueueStatus").textContent="매칭 실패: "+e.message;}
+}
+async function cancelRankedQueue(showRanked=true){
+try{
+if(rankedQueueRef&&rankedQueueListener)rankedQueueRef.off("value",rankedQueueListener);
+if(cloud&&auth.currentUser){
+const result=await cloud.httpsCallable("leaveRankedQueue")({});
+if(result.data&&result.data.matched&&result.data.matchId){rankedQueueRef=null;rankedQueueListener=null;openRankedMatch(result.data.matchId);return;}
+}
+}catch(e){console.error("매칭 취소 오류:",e);document.getElementById("rankQueueStatus").textContent="매칭 취소 오류: "+e.message;return;}
+rankedQueueRef=null;rankedQueueListener=null;
+if(showRanked)showScreen("rankedScreen");
+}
+function openRankedMatch(matchId){
+if(!matchId||rankedMatchId===matchId&&rankedMatchListener)return;
+if(rankedQueueRef&&rankedQueueListener)rankedQueueRef.off("value",rankedQueueListener);
+rankedQueueRef=null;rankedQueueListener=null;
+if(rankedMatchRef&&rankedMatchListener)rankedMatchRef.off("value",rankedMatchListener);
+rankedMatchId=matchId;rankedMatchRef=db.ref("rankedMatches/"+matchId);
+rankedMatchListener=snapshot=>{
+const data=snapshot.val();if(!data)return;
+rankedMatchData=data;rankedColor=data.whiteUid===uid?"w":"b";mode="ranked";
+if(data.fen){syncLock=true;try{game.load(data.fen);}catch(e){console.error("랭크 게임 상태 적용 오류:",e);}syncLock=false;}
+lastMove=data.lastMove||null;
+const own=data.whiteUid===uid?data.players.white:data.players.black;
+const opponent=data.whiteUid===uid?data.players.black:data.players.white;
+document.getElementById("playerInfo").textContent="랭크전 · "+(rankedColor==="w"?"백":"흑")+" · "+opponent.username+" ("+opponent.rating+"점)";
+if(data.status==="playing"||data.status==="finishing"||data.status==="finished")showScreen("gameScreen");
+render();
+if(data.status==="finished")refreshRankedProfile();
+};
+rankedMatchRef.on("value",rankedMatchListener,error=>{console.error("랭크 경기 연결 오류:",error);document.getElementById("status").textContent="랭크 경기 연결 오류: "+error.message;});
+}
+async function submitRankedMove(move){
+if(rankedMovePending||!rankedMatchId)return;
+rankedMovePending=true;status.textContent="수를 서버에 전송하고 있습니다...";
+try{await cloud.httpsCallable("submitRankedMove")({matchId:rankedMatchId,move:{from:move.from,to:move.to,promotion:move.promotion}});}
+catch(e){console.error("랭크 수 전송 오류:",e);status.textContent="이동 실패: "+e.message;}
+finally{rankedMovePending=false;}
+}
+async function resignRankedMatch(){
+if(!rankedMatchId||!rankedMatchData||rankedMatchData.status!=="playing"){showScreen("rankedScreen");return;}
+if(!confirm("기권하고 랭크전을 종료할까요?"))return;
+try{await cloud.httpsCallable("resignRankedMatch")({matchId:rankedMatchId});}
+catch(e){console.error("기권 처리 오류:",e);alert("기권 처리 실패: "+e.message);}
+}
 if(typeof Chess==="undefined"){
 document.getElementById("connectionText").textContent+=" · 체스 라이브러리를 불러오지 못했습니다.";
 throw Error("chess.js 라이브러리를 불러오지 못했습니다.");
@@ -59,229 +203,7 @@ throw Error("chess.js 라이브러리를 불러오지 못했습니다.");
 const game=new Chess(),board=document.getElementById("board"),status=document.getElementById("status"),turn=document.getElementById("turn"),moves=document.getElementById("moves"),promotion=document.getElementById("promotion");
 const symbols={w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"},b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"}};
 let selected=null,targets=[],lastMove=null,pending=null,mode="single",difficulty=1,roomId=null,roomRef=null,roomListener=null,roomRole=null,roomData=null,countdownTimer=null,aiThinking=false,syncLock=false,leaving=false;
-let matchmakingActive=false,matchmakingGeneration=0,matchmakingTicketRef=null,matchmakingListener=null,matchmakingRoomWatchRef=null,matchmakingRoomWatchListener=null,matchmakingSearchTimer=null,matchmakingClaim=null,matchmakingWatchingCode=null;
-function randomCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
-function showRandomMatchWaiting(message){
-document.getElementById("waitingTitle").textContent="랜덤 매치";
-document.getElementById("roomCode").textContent="";
-document.getElementById("inviteLink").textContent="";
-document.getElementById("copyInviteButton").style.display="none";
-document.getElementById("leaveRoomButton").style.display="none";
-document.getElementById("cancelRandomMatchButton").style.display="block";
-document.getElementById("waitingText").textContent=message;
-document.getElementById("countdown").textContent="";
-showScreen("waitingScreen");
-}
-function scheduleRandomSearch(generation){
-clearTimeout(matchmakingSearchTimer);
-if(!matchmakingActive||generation!==matchmakingGeneration)return;
-matchmakingSearchTimer=setTimeout(()=>attemptRandomMatch(generation),1200+Math.random()*900);
-}
-async function finishMatchmakingLocal(removeTicket=true){
-const ticketRef=matchmakingTicketRef;
-const ticketListener=matchmakingListener;
-const watchRef=matchmakingRoomWatchRef;
-const watchListener=matchmakingRoomWatchListener;
-matchmakingActive=false;
-clearTimeout(matchmakingSearchTimer);
-matchmakingSearchTimer=null;
-if(ticketRef&&ticketListener)ticketRef.off("value",ticketListener);
-if(watchRef&&watchListener)watchRef.off("value",watchListener);
-matchmakingTicketRef=null;
-matchmakingListener=null;
-matchmakingRoomWatchRef=null;
-matchmakingRoomWatchListener=null;
-matchmakingWatchingCode=null;
-matchmakingClaim=null;
-try{
-if(ticketRef){await ticketRef.onDisconnect().cancel();if(removeTicket)await ticketRef.remove();}
-}catch(e){console.warn("매칭 대기 항목 정리 실패:",e);}
-}
-function watchForRandomRoom(ticket,generation){
-if(!matchmakingActive||generation!==matchmakingGeneration||ticket.role!=="host"||!ticket.roomCode||!ticket.guestId)return;
-if(matchmakingWatchingCode===ticket.roomCode)return;
-matchmakingWatchingCode=ticket.roomCode;
-clearTimeout(matchmakingSearchTimer);
-document.getElementById("waitingText").textContent="상대를 찾았습니다. 게임 방에 연결하고 있습니다...";
-const code=ticket.roomCode;
-const ref=db.ref("chessRooms/"+code);
-if(matchmakingRoomWatchRef&&matchmakingRoomWatchListener)matchmakingRoomWatchRef.off("value",matchmakingRoomWatchListener);
-matchmakingRoomWatchRef=ref;
-matchmakingRoomWatchListener=snapshot=>{
-if(!matchmakingActive||generation!==matchmakingGeneration){ref.off("value",matchmakingRoomWatchListener);return;}
-const data=snapshot.val();
-if(!data||data.host!==playerId||data.guest!==ticket.guestId)return;
-const listener=matchmakingRoomWatchListener;
-ref.off("value",listener);
-finishMatchmakingLocal(true).then(()=>enterRoom(code,ref,"host"));
-};
-ref.on("value",matchmakingRoomWatchListener,error=>{
-console.error("랜덤 매치 방 연결 오류:",error);
-document.getElementById("waitingText").textContent="방 연결 오류: "+error.message;
-});
-}
-async function createRandomRoomForGuest(ticket,generation){
-if(!matchmakingActive||generation!==matchmakingGeneration||ticket.role!=="guest"||!ticket.hostId||!ticket.roomCode)return;
-if(matchmakingClaim&&matchmakingClaim.roomCode===ticket.roomCode)return;
-matchmakingClaim={roomCode:ticket.roomCode,hostId:ticket.hostId};
-clearTimeout(matchmakingSearchTimer);
-document.getElementById("waitingText").textContent="상대를 찾았습니다. 게임 방을 준비하고 있습니다...";
-const queueRef=db.ref("chessRooms/_matchmaking/queue");
-const hostTicketRef=queueRef.child(ticket.hostId);
-const roomRef=db.ref("chessRooms/"+ticket.roomCode);
-try{
-const hostTicket=(await hostTicketRef.once("value")).val();
-if(!hostTicket||hostTicket.status!=="matched"||hostTicket.role!=="host"||hostTicket.guestId!==playerId||hostTicket.roomCode!==ticket.roomCode)throw Error("상대방이 매칭을 취소했거나 연결이 끊겼습니다.");
-const result=await roomRef.transaction(existing=>existing===null?{host:ticket.hostId,guest:playerId,status:"countdown",startAt:Date.now()+5000,pgn:"",lastMove:null,matchType:"random"}:undefined,undefined,false);
-if(!result.committed)throw Error("랜덤 매치 방을 생성하지 못했습니다.");
-const verify=(await hostTicketRef.once("value")).val();
-if(!verify||verify.status!=="matched"||verify.guestId!==playerId||verify.roomCode!==ticket.roomCode){
-await roomRef.transaction(room=>room&&room.host===ticket.hostId&&room.guest===playerId&&room.status==="countdown"?null:undefined,undefined,false);
-throw Error("상대방의 매칭이 취소되었습니다.");
-}
-await finishMatchmakingLocal(true);
-enterRoom(ticket.roomCode,roomRef,"guest");
-}catch(e){
-console.error("랜덤 매치 방 생성 오류:",e);
-try{
-await queueRef.transaction(queue=>{
-if(!queue)return;
-queue={...queue};
-const mine=queue[playerId];
-if(mine&&mine.status==="matched"&&mine.roomCode===ticket.roomCode)queue[playerId]={playerId,status:"waiting",createdAt:Date.now()};
-return queue;
-},undefined,false);
-}catch(resetError){console.error("매칭 대기 상태 복구 실패:",resetError);}
-matchmakingClaim=null;
-if(matchmakingActive&&generation===matchmakingGeneration){
-document.getElementById("waitingText").textContent="매칭 연결이 실패했습니다. 다시 상대를 찾고 있습니다...";
-scheduleRandomSearch(generation);
-}
-}
-}
-async function startRandomMatch(){
-if(!firebaseReady||!playerId||!firebase.auth().currentUser){
-document.getElementById("lobbyError").textContent="Firebase 인증이 완료되지 않았습니다.";
-return;
-}
-if(matchmakingActive)return;
-const generation=++matchmakingGeneration;
-matchmakingActive=true;
-matchmakingClaim=null;
-matchmakingWatchingCode=null;
-const queueRef=db.ref("chessRooms/_matchmaking/queue");
-const ticketRef=queueRef.child(playerId);
-matchmakingTicketRef=ticketRef;
-showRandomMatchWaiting("랜덤 상대를 찾고 있습니다...");
-try{
-await ticketRef.onDisconnect().remove();
-matchmakingListener=snapshot=>{
-if(!matchmakingActive||generation!==matchmakingGeneration)return;
-const ticket=snapshot.val();
-if(ticket&&ticket.status==="matched"&&ticket.role==="host")watchForRandomRoom(ticket,generation);
-};
-ticketRef.on("value",matchmakingListener,error=>{
-console.error("랜덤 매치 대기열 오류:",error);
-document.getElementById("waitingText").textContent="대기열 오류: "+error.message;
-});
-await attemptRandomMatch(generation,true);
-}catch(e){
-console.error("랜덤 매치 시작 오류:",e);
-await cancelRandomMatch(false);
-showScreen("lobbyScreen");
-document.getElementById("lobbyError").textContent="랜덤 매치 실패: "+(e.code?e.code+" / ":"")+e.message;
-}
-}
-async function attemptRandomMatch(generation,initial=false){
-if(!matchmakingActive||generation!==matchmakingGeneration||!matchmakingTicketRef)return;
-const queueRef=db.ref("chessRooms/_matchmaking/queue");
-try{
-const roomCode=randomCode();
-const now=Date.now();
-const result=await queueRef.transaction(current=>{
-const queue={...(current||{})};
-let mine=queue[playerId];
-if(mine&&mine.status==="matched")return;
-for(const [id,ticket] of Object.entries(queue)){
-if(id!==playerId&&ticket&&ticket.status==="waiting"&&now-(ticket.createdAt||0)>120000)delete queue[id];
-}
-mine=queue[playerId];
-if(!mine||mine.status!=="waiting"){
-mine={playerId,status:"waiting",createdAt:now};
-queue[playerId]=mine;
-}
-const candidates=Object.entries(queue)
-.filter(([id,ticket])=>id!==playerId&&ticket&&ticket.status==="waiting"&&now-(ticket.createdAt||0)<=120000)
-.sort((a,b)=>(a[1].createdAt||0)-(b[1].createdAt||0));
-if(!candidates.length){if(!current||!current[playerId])return queue;return;}
-const [hostId,hostTicket]=candidates[0];
-queue[hostId]={...hostTicket,status:"matched",role:"host",guestId:playerId,roomCode,matchedAt:now};
-queue[playerId]={...mine,status:"matched",role:"guest",hostId,roomCode,matchedAt:now};
-return queue;
-},undefined,false);
-const mine=(result.snapshot.val()||{})[playerId]||(await matchmakingTicketRef.once("value")).val();
-if(!matchmakingActive||generation!==matchmakingGeneration)return;
-if(mine&&mine.status==="matched"){
-if(mine.role==="guest")await createRandomRoomForGuest(mine,generation);
-else if(mine.role==="host")watchForRandomRoom(mine,generation);
-return;
-}
-document.getElementById("waitingText").textContent="랜덤 상대를 찾고 있습니다...";
-scheduleRandomSearch(generation);
-}catch(e){
-console.error("랜덤 매칭 검색 오류:",e);
-if(matchmakingActive&&generation===matchmakingGeneration){
-document.getElementById("waitingText").textContent="매칭 서버 오류: "+(e.code?e.code+" / ":"")+e.message;
-scheduleRandomSearch(generation);
-}
-}
-}
-async function cancelRandomMatch(showLobby=true){
-if(!matchmakingActive&&!matchmakingTicketRef)return;
-const ownTicket=matchmakingTicketRef;
-const ownListener=matchmakingListener;
-const watchRef=matchmakingRoomWatchRef;
-const watchListener=matchmakingRoomWatchListener;
-const generation=matchmakingGeneration;
-matchmakingActive=false;
-matchmakingGeneration++;
-clearTimeout(matchmakingSearchTimer);
-matchmakingSearchTimer=null;
-if(ownTicket&&ownListener)ownTicket.off("value",ownListener);
-if(watchRef&&watchListener)watchRef.off("value",watchListener);
-try{
-if(ownTicket){
-const queueRef=db.ref("chessRooms/_matchmaking/queue");
-const own=(await ownTicket.once("value")).val();
-if(own&&own.status==="matched"){
-if(own.role==="guest"&&own.hostId&&own.roomCode){
-const roomRef=db.ref("chessRooms/"+own.roomCode);
-await roomRef.transaction(room=>room&&room.host===own.hostId&&room.guest===playerId&&room.status==="countdown"?null:undefined,undefined,false);
-}
-await queueRef.transaction(queue=>{
-if(!queue)return;
-queue={...queue};
-delete queue[playerId];
-const otherId=own.role==="host"?own.guestId:own.hostId;
-const other=otherId&&queue[otherId];
-if(other&&other.status==="matched"&&other.roomCode===own.roomCode){queue[otherId]={playerId:otherId,status:"waiting",createdAt:Date.now()};}
-return queue;
-},undefined,false);
-}else await ownTicket.remove();
-await ownTicket.onDisconnect().cancel();
-}
-}catch(e){console.error("매칭 취소 오류:",e);}
-matchmakingTicketRef=null;
-matchmakingListener=null;
-matchmakingRoomWatchRef=null;
-matchmakingRoomWatchListener=null;
-matchmakingClaim=null;
-matchmakingWatchingCode=null;
-document.getElementById("cancelRandomMatchButton").style.display="none";
-document.getElementById("copyInviteButton").style.display="block";
-document.getElementById("leaveRoomButton").style.display="block";
-if(showLobby)showScreen("lobbyScreen");
-}
+let rankedInitialized=false;
 async function createRoom(){
 if(!firebaseReady||!playerId){document.getElementById("lobbyError").textContent="Firebase 연결이 완료되지 않았습니다. 설정과 인증 상태를 확인하세요.";return;}
 document.getElementById("lobbyError").textContent="방을 만들고 있습니다...";
@@ -424,8 +346,8 @@ const link=location.origin+location.pathname+"?room="+roomId;
 if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(link).then(()=>alert("초대 링크를 복사했습니다.")).catch(()=>prompt("초대 링크를 복사하세요.",link));
 else prompt("초대 링크를 복사하세요.",link);
 }
-function exitGame(){if(mode==="multi")leaveRoom();else showScreen("menuScreen");}
-function canMove(){if(game.game_over()||aiThinking)return false;if(mode==="multi")return !!roomData&&roomData.status==="playing"&&((roomRole==="host"&&game.turn()==="w")||(roomRole==="guest"&&game.turn()==="b"));return game.turn()==="w";}
+function exitGame(){if(mode==="ranked")resignRankedMatch();else if(mode==="multi")leaveRoom();else showScreen("menuScreen");}
+function canMove(){if(game.game_over()||aiThinking||rankedMovePending)return false;if(mode==="ranked")return !!rankedMatchData&&rankedMatchData.status==="playing"&&game.turn()===rankedColor;if(mode==="multi")return !!roomData&&roomData.status==="playing"&&((roomRole==="host"&&game.turn()==="w")||(roomRole==="guest"&&game.turn()==="b"));return game.turn()==="w";}
 function render(){
 board.innerHTML="";const position=game.board();
 for(let r=0;r<8;r++)for(let c=0;c<8;c++){
@@ -449,6 +371,7 @@ if(piece&&piece.color===game.turn()){selected=name;targets=game.moves({square:na
 render();
 }
 function makeMove(move){
+if(mode==="ranked"){submitRankedMove(move);resetSelection();render();return;}
 try{
 const result=game.move(move);if(!result)return;lastMove={from:result.from,to:result.to};resetSelection();render();
 if(mode==="multi"){
@@ -489,33 +412,46 @@ aiThinking=false;const m=choices[Math.floor(Math.random()*choices.length)];if(m)
 }
 function updateInfo(){
 let message;
+if(mode==="ranked"&&rankedMatchData&&rankedMatchData.status==="finishing"){status.textContent="경기 종료 처리 및 레이팅 계산 중...";}
+else if(mode==="ranked"&&rankedMatchData&&rankedMatchData.status==="finished"){const result=rankedMatchData.result;const won=(result===(rankedColor==="w"?"white":"black"));message=result==="draw"?"랭크전 무승부":won?"랭크전 승리!":"랭크전 패배";if(rankedMatchData.ratingDelta){const delta=rankedColor==="w"?rankedMatchData.ratingDelta.white:rankedMatchData.ratingDelta.black;message+=" · 레이팅 "+(delta>=0?"+":"")+delta;}status.textContent=message; }
 if(game.in_checkmate())message="체크메이트! "+(game.turn()==="w"?"흑":"백")+" 승리!";
 else if(game.in_stalemate())message="무승부 · 스테일메이트";
 else if(game.in_threefold_repetition())message="무승부 · 3회 반복";
 else if(game.insufficient_material())message="무승부 · 기물 부족";
 else if(game.in_draw())message="무승부";
 else{message=(game.turn()==="w"?"백":"흑")+" 차례";if(game.in_check())message+=" · 체크!";if(!canMove()&&!game.game_over())message+=" · "+(mode==="single"?"컴퓨터":"상대방")+" 대기 중";}
-status.textContent=message;turn.textContent=game.turn()==="w"?"⚪ White":"⚫ Black";moves.innerHTML="";
+if(!(mode==="ranked"&&rankedMatchData&&(rankedMatchData.status==="finishing"||rankedMatchData.status==="finished")))status.textContent=message;turn.textContent=game.turn()==="w"?"⚪ White":"⚫ Black";moves.innerHTML="";
 const list=game.history();
 for(let i=0;i<list.length;i+=2){const row=document.createElement("div");row.className="move-row";const n=document.createElement("span");n.className="move-number";n.textContent=Math.floor(i/2)+1+".";const w=document.createElement("span");w.textContent=list[i]||"";const b=document.createElement("span");b.textContent=list[i+1]||"";row.append(n,w,b);moves.appendChild(row);}
-moves.scrollTop=moves.scrollHeight;document.getElementById("undo").disabled=mode==="multi"||game.history().length===0;document.getElementById("restart").disabled=mode==="multi";
+moves.scrollTop=moves.scrollHeight;document.getElementById("undo").disabled=mode==="multi"||mode==="ranked"||game.history().length===0;document.getElementById("restart").disabled=mode==="multi"||mode==="ranked";
 }
 document.querySelectorAll("[data-level]").forEach(button=>button.addEventListener("click",()=>startSingle(Number(button.dataset.level))));
 document.getElementById("difficultyBackButton").addEventListener("click",()=>showScreen("menuScreen"));
 document.getElementById("lobbyBackButton").addEventListener("click",()=>showScreen("menuScreen"));
 document.getElementById("createRoomButton").addEventListener("click",createRoom);
 document.getElementById("joinRoomButton").addEventListener("click",joinRoom);
-document.getElementById("randomMatchButton").addEventListener("click",startRandomMatch);
-document.getElementById("cancelRandomMatchButton").addEventListener("click",()=>cancelRandomMatch(true));
+document.getElementById("accountMenuButton").addEventListener("click",()=>{document.getElementById("accountMessage").textContent="";showScreen("accountScreen");});
+document.getElementById("rankedMenuButton").addEventListener("click",openRankedScreen);
+document.getElementById("leaderboardMenuButton").addEventListener("click",()=>openLeaderboard());
+document.getElementById("signOutMenuButton").addEventListener("click",signOutAccount);
+document.getElementById("registerAccountButton").addEventListener("click",registerAccount);
+document.getElementById("loginAccountButton").addEventListener("click",loginAccount);
+document.getElementById("saveUsernameButton").addEventListener("click",registerRankedProfile);
+document.getElementById("accountBackButton").addEventListener("click",()=>showScreen("menuScreen"));
+document.getElementById("rankedBackButton").addEventListener("click",()=>showScreen("menuScreen"));
+document.getElementById("startRankedButton").addEventListener("click",startRankedQueue);
+document.getElementById("rankedLeaderboardButton").addEventListener("click",()=>openLeaderboard(true));
+document.getElementById("cancelRankQueueButton").addEventListener("click",()=>cancelRankedQueue(true));
+document.getElementById("leaderboardBackButton").addEventListener("click",()=>showScreen(auth.currentUser?"rankedScreen":"menuScreen"));
 document.getElementById("copyInviteButton").addEventListener("click",copyInvite);
 document.getElementById("leaveRoomButton").addEventListener("click",leaveRoom);
 document.getElementById("exitGameButton").addEventListener("click",exitGame);
 document.getElementById("undo").addEventListener("click",()=>{
-if(mode==="multi"||aiThinking||!game.history().length)return;
+if(mode==="multi"||mode==="ranked"||aiThinking||!game.history().length)return;
 game.undo();if(game.turn()==="b"&&game.history().length)game.undo();
 const h=game.history({verbose:true});lastMove=h.length?{from:h[h.length-1].from,to:h[h.length-1].to}:null;resetSelection();render();
 });
-document.getElementById("restart").addEventListener("click",()=>{if(mode==="multi")return;game.reset();lastMove=null;aiThinking=false;resetSelection();render();});
+document.getElementById("restart").addEventListener("click",()=>{if(mode==="multi"||mode==="ranked")return;game.reset();lastMove=null;aiThinking=false;resetSelection();render();});
 document.getElementById("roomInput").addEventListener("keydown",e=>{if(e.key==="Enter")joinRoom();});
 </script>
 </body>
